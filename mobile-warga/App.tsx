@@ -141,6 +141,7 @@ function WargaApp() {
   const [code, setCode] = useState("");
   const [last4, setLast4] = useState("");
   const [kelurahan, setKelurahan] = useState<string>(KELURAHAN_LIST[0]);
+  const [kelModalOpen, setKelModalOpen] = useState(false);
   const [lookupBusy, setLookupBusy] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [results, setResults] = useState<PublicStatus[] | null>(null);
@@ -569,40 +570,28 @@ function WargaApp() {
                     <Text style={[styles.bodyText, { fontSize: fs(13, 4), lineHeight: fs(19, 6) }]}>
                       Masukkan kelurahan penerima dan 4 angka kunci cek status yang diberikan kelurahan (bukan NIK).
                     </Text>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }}>
-                      {KELURAHAN_LIST.map((k) => {
-                        const active = kelurahan === k;
-                        return (
-                          <Pressable
-                            key={k}
-                            onPress={() => setKelurahan(k)}
-                            accessibilityRole="radio"
-                            accessibilityState={{ selected: active }}
-                            accessibilityLabel={`Kelurahan ${k}`}
-                            style={{
-                              minHeight: 48,
-                              paddingHorizontal: 14,
-                              borderRadius: RADIUS.full,
-                              borderWidth: 1,
-                              borderColor: active ? COLORS.primary : COLORS.borderStrong,
-                              backgroundColor: active ? COLORS.primarySoft : COLORS.surface,
-                              alignItems: "center",
-                              justifyContent: "center",
-                            }}
-                          >
-                            <Text
-                              style={{
-                                fontSize: fs(13, 2),
-                                fontWeight: active ? "800" : "600",
-                                color: active ? COLORS.navy : COLORS.text,
-                              }}
-                            >
-                              {k}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </ScrollView>
+                    <View style={{ gap: 4 }}>
+                      <Text style={[styles.subHeading, { fontSize: fs(13, 3) }]}>Kelurahan penerima</Text>
+                      <Pressable
+                        onPress={() => setKelModalOpen(true)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Kelurahan penerima: ${kelurahan}. Ketuk untuk mengganti`}
+                        style={[
+                          styles.input,
+                          {
+                            flexDirection: "row",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            minHeight: simpleMode ? 56 : 48,
+                          },
+                        ]}
+                      >
+                        <Text style={{ fontSize: fs(14, 4), color: COLORS.text, fontWeight: "600" }}>
+                          {kelurahan}
+                        </Text>
+                        <MaterialIcons name="arrow-drop-down" size={24} color={COLORS.navy} />
+                      </Pressable>
+                    </View>
                     <TextInput
                       value={last4}
                       onChangeText={(t) => setLast4(t.replace(/\D/g, "").slice(0, 4))}
@@ -1028,6 +1017,77 @@ function WargaApp() {
           );
         })}
       </View>
+
+      <Modal visible={kelModalOpen} transparent animationType="fade" onRequestClose={() => setKelModalOpen(false)}>
+        <Pressable
+          onPress={() => setKelModalOpen(false)}
+          style={{
+            flex: 1,
+            backgroundColor: "rgba(11,29,81,0.45)",
+            justifyContent: "center",
+            padding: SPACING.lg,
+          }}
+        >
+          <Pressable
+            onPress={() => undefined}
+            style={{
+              backgroundColor: COLORS.surface,
+              borderRadius: RADIUS.lg,
+              padding: SPACING.md,
+              maxHeight: "70%",
+            }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+              <Text style={[styles.cardTitle, { fontSize: fs(16, 3) }]}>Pilih kelurahan penerima</Text>
+              <Pressable
+                onPress={() => setKelModalOpen(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Tutup daftar kelurahan"
+                style={{ minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center" }}
+              >
+                <MaterialIcons name="close" size={22} color={COLORS.textMuted} />
+              </Pressable>
+            </View>
+            <ScrollView>
+              {KELURAHAN_LIST.map((k) => {
+                const active = kelurahan === k;
+                return (
+                  <Pressable
+                    key={k}
+                    onPress={() => {
+                      setKelurahan(k);
+                      setKelModalOpen(false);
+                    }}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={`Kelurahan ${k}`}
+                    style={{
+                      minHeight: 48,
+                      paddingHorizontal: 14,
+                      borderRadius: RADIUS.sm,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      backgroundColor: active ? COLORS.primarySoft : "transparent",
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: fs(15, 3),
+                        fontWeight: active ? "800" : "500",
+                        color: active ? COLORS.navy : COLORS.text,
+                      }}
+                    >
+                      Kel. {k}
+                    </Text>
+                    {active ? <MaterialIcons name="check" size={20} color={COLORS.primary} /> : null}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       <Modal visible={scanOpen} animationType="slide" onRequestClose={() => setScanOpen(false)}>
         <View style={{ flex: 1, backgroundColor: "#000" }}>
