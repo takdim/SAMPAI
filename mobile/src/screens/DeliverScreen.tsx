@@ -19,7 +19,10 @@ import {
   checkDeliveryDistance,
   formatJarak,
   formatWita,
+  buildRecipientContact,
   openMapNavigation,
+  openRecipientSms,
+  openRecipientWhatsApp,
   RADIUS_ANTAR_M,
 } from "../lib/domain";
 import type { RootStackParamList } from "../navigation";
@@ -203,6 +206,21 @@ export function DeliverScreen() {
               />
             </View>
           ) : null}
+          <View style={{ flexDirection: "row", gap: 8, marginTop: 4 }}>
+            <SecondaryButton
+              title={`WA ${buildRecipientContact(pkg, user?.name).displayPhone}`}
+              icon="chat"
+              compact
+              onPress={() => void openRecipientWhatsApp(pkg, user?.name)}
+              style={{ flex: 1, backgroundColor: COLORS.successSoft, borderColor: COLORS.success }}
+            />
+            <SecondaryButton
+              title="SMS"
+              icon="sms"
+              compact
+              onPress={() => void openRecipientSms(pkg, user?.name)}
+            />
+          </View>
         </Card>
 
         {done ? (

@@ -17,7 +17,10 @@ import {
   distanceM,
   formatJarak,
   nearestNeighborOrder,
+  buildRecipientContact,
   openMapNavigation,
+  openRecipientSms,
+  openRecipientWhatsApp,
   RADIUS_ANTAR_M,
   routeLengthM,
   witaDateKey,
@@ -406,28 +409,45 @@ export function RouteScreen() {
                 </View>
 
                 {!item.done ? (
-                  <View style={styles.actionRow}>
-                    <SecondaryButton
-                      title="Navigasi Maps"
-                      icon="directions"
-                      compact
-                      onPress={() =>
-                        void openMapNavigation(
-                          item.loc.lat,
-                          item.loc.lng,
-                          `${item.pkg.id} ${item.pkg.recipient_masked_name}`,
-                        )
-                      }
-                      style={{ flex: 1 }}
-                    />
-                    <PrimaryButton
-                      title="Bukti terima"
-                      icon="fact-check"
-                      tone={withinRange ? "success" : "primary"}
-                      compact
-                      onPress={() => stackNav.navigate("Deliver", { packageId: item.pkg.id })}
-                      style={{ flex: 1 }}
-                    />
+                  <View style={{ gap: SPACING.sm }}>
+                    <View style={styles.actionRow}>
+                      <SecondaryButton
+                        title="Navigasi Maps"
+                        icon="directions"
+                        compact
+                        onPress={() =>
+                          void openMapNavigation(
+                            item.loc.lat,
+                            item.loc.lng,
+                            `${item.pkg.id} ${item.pkg.recipient_masked_name}`,
+                          )
+                        }
+                        style={{ flex: 1 }}
+                      />
+                      <PrimaryButton
+                        title="Bukti terima"
+                        icon="fact-check"
+                        tone={withinRange ? "success" : "primary"}
+                        compact
+                        onPress={() => stackNav.navigate("Deliver", { packageId: item.pkg.id })}
+                        style={{ flex: 1 }}
+                      />
+                    </View>
+                    <View style={styles.actionRow}>
+                      <SecondaryButton
+                        title={`WA ${buildRecipientContact(item.pkg, user.name).displayPhone}`}
+                        icon="chat"
+                        compact
+                        onPress={() => void openRecipientWhatsApp(item.pkg, user.name)}
+                        style={{ flex: 1, backgroundColor: COLORS.successSoft, borderColor: COLORS.success }}
+                      />
+                      <SecondaryButton
+                        title="SMS"
+                        icon="sms"
+                        compact
+                        onPress={() => void openRecipientSms(item.pkg, user.name)}
+                      />
+                    </View>
                   </View>
                 ) : null}
               </Card>

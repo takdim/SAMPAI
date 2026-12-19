@@ -292,3 +292,53 @@ export async function openMapNavigation(lat: number, lng: number, label?: string
   }
   await Linking.openURL(googleUrl);
 }
+
+function hashStr(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/**
+ * Kontak penerima simulasi untuk kurir (Agen Perlinsos).
+ * Sesuai UU PDP, nomor HP asli tidak disimpan permanen di database SAMPAI.
+ */
+export function buildRecipientContact(
+  pkg: Pick<Package, "id" | "item_type" | "kelurahan" | "rt_rw">,
+  courierName?: string | null,
+) {
+  const n = hashStr(`kontak:${pkg.id}`);
+  const mid = String(1000 + (n % 9000));
+  const end = String(1000 + (Math.floor(n / 9000) % 9000));
+  const localPhone = `0812${mid}${end}`;
+  const waPhone = `62812${mid}${end}`;
+  const displayPhone = `0812-${mid}-${end}`;
+  const sender = courierName?.trim() || "Petugas Agen Perlinsos";
+  const message = `Halo, tabe. Saya ${sender} (SAMPAI) yang akan mengantarkan paket bantuan bansos kode ${pkg.id} (${pkg.item_type}) ke Kel. ${pkg.kelurahan}, ${pkg.rt_rw}. Apakah Anda sedang berada di rumah saat ini? Terima kasih.`;
+  const encoded = encodeURIComponent(message);
+  return {
+    displayPhone,
+    message,
+    whatsappUrl: `https://wa.me/${waPhone}?text=${encoded}`,
+    smsUrl: Platform.OS === "ios" ? `sms:${localPhone}&body=${encoded}` : `sms:${localPhone}?body=${encoded}`,
+  };
+}
+
+export async function openRecipientWhatsApp(
+  pkg: Pick<Package, "id" | "item_type" | "kelurahan" | "rt_rw">,
+  courierName?: string | null,
+): Promise<void> {
+  const c = buildRecipientContact(pkg, courierName);
+  await Linking.openURL(c.whatsappUrl);
+}
+
+export async function openRecipientSms(
+  pkg: Pick<Package, "id" | "item_type" | "kelurahan" | "rt_rw">,
+  courierName?: string | null,
+): Promise<void> {
+  const c = buildRecipientContact(pkg, courierName);
+  await Linking.openURL(c.smsUrl);
+}

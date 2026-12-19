@@ -12,6 +12,7 @@ import { Badge, PackageCode, PriorityBadge, StatusBadge } from "@/components/ui/
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
 import { LocationRow } from "@/components/LocationRow";
 import { checkDeliveryDistance, formatJarak, RADIUS_ANTAR_M } from "@/lib/domain/location";
+import { buildRecipientContact } from "@/lib/domain/contact";
 import { PhotoCapture, type CapturedPhoto } from "@/components/PhotoCapture";
 import { HomeHint } from "@/components/HomeHint";
 
@@ -98,6 +99,30 @@ export default function BuktiTerimaPage({ params }: { params: Promise<{ id: stri
           Kel. {pkg.kelurahan} · {pkg.item_type}
         </p>
         {home && <HomeHint home={home} />}
+        {(() => {
+          const contact = buildRecipientContact(pkg, user.name);
+          return (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <a
+                href={contact.whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-12 items-center gap-2 rounded-md border border-success bg-success-soft px-3 text-label-lg text-on-success-soft hover:opacity-90"
+                aria-label={`Kirim pesan WhatsApp ke penerima ${pkg.recipient_masked_name} (${contact.displayPhone}, kontak simulasi)`}
+              >
+                <Icon name="chat" size={18} /> WhatsApp ({contact.displayPhone})
+              </a>
+              <a
+                href={contact.smsUrl}
+                className="inline-flex min-h-12 items-center gap-2 rounded-md border border-border-strong bg-surface px-3 text-label-lg hover:bg-primary-soft"
+                aria-label={`Kirim SMS ke penerima ${pkg.recipient_masked_name} (${contact.displayPhone}, kontak simulasi)`}
+              >
+                <Icon name="send" size={18} /> SMS
+              </a>
+              <span className="text-label-sm text-muted">kontak simulasi</span>
+            </div>
+          );
+        })()}
         <p className="mt-2 flex items-center gap-2 text-body-md text-muted">
           <Icon name="lock" size={16} /> Nama disamarkan sesuai UU PDP. NIK tidak ditampilkan.
         </p>

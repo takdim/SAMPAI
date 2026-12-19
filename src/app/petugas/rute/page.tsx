@@ -8,6 +8,7 @@ import { useLocation } from "@/lib/use-location";
 import { formatDateKey, formatWita, witaDateKey } from "@/lib/domain/format";
 import { distanceM } from "@/lib/domain/geo";
 import { formatJarak, navigationUrl, nearestNeighborOrder, routeLengthM } from "@/lib/domain/location";
+import { buildRecipientContact } from "@/lib/domain/contact";
 import { kelurahanByName } from "@/lib/seed/kelurahan";
 import type { GeoPoint, Package, RecipientLocation } from "@/lib/domain/types";
 import { Button, ButtonLink, IconButton } from "@/components/ui/Button";
@@ -263,29 +264,53 @@ function Rute() {
                     </div>
                   </div>
 
-                  {!s.done && (
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <a
-                        href={navigationUrl(s.loc)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex min-h-12 items-center gap-2 rounded-md border border-border-strong bg-surface px-4 text-label-lg hover:bg-primary-soft"
-                        aria-label={`Navigasi ke titik ${i + 1}, ${s.pkg.recipient_masked_name}, buka Google Maps di tab baru`}
-                      >
-                        <Icon name="directions" size={20} /> Navigasi
-                      </a>
-                      <Link
-                        href={`/petugas/antar/${encodeURIComponent(s.pkg.id)}`}
-                        className="inline-flex min-h-12 items-center gap-2 rounded-md bg-primary px-4 text-label-lg text-on-primary hover:bg-primary-strong"
-                      >
-                        <Icon name="photo_camera" size={20} /> {s.pkg.status === "DITERIMA_WARGA" ? "Verifikasi ulang" : "Antar & bukti"}
-                      </Link>
-                      <span className="ml-auto flex gap-1">
-                        <IconButton id={`rute-${s.pkg.id}-naik`} icon="arrow_upward" label={`Naikkan ${s.pkg.id} ke urutan ${i}`} onClick={() => move(s.pkg.id, -1)} disabled={i === 0} />
-                        <IconButton id={`rute-${s.pkg.id}-turun`} icon="arrow_downward" label={`Turunkan ${s.pkg.id} ke urutan ${i + 2}`} onClick={() => move(s.pkg.id, 1)} disabled={i === ordered.length - 1} />
-                      </span>
-                    </div>
-                  )}
+                  {!s.done && (() => {
+                    const contact = buildRecipientContact(s.pkg, user?.name);
+                    return (
+                      <div className="mt-3 flex flex-col gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <a
+                            href={navigationUrl(s.loc)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex min-h-12 items-center gap-2 rounded-md border border-border-strong bg-surface px-4 text-label-lg hover:bg-primary-soft"
+                            aria-label={`Navigasi ke titik ${i + 1}, ${s.pkg.recipient_masked_name}, buka Google Maps di tab baru`}
+                          >
+                            <Icon name="directions" size={20} /> Navigasi
+                          </a>
+                          <Link
+                            href={`/petugas/antar/${encodeURIComponent(s.pkg.id)}`}
+                            className="inline-flex min-h-12 items-center gap-2 rounded-md bg-primary px-4 text-label-lg text-on-primary hover:bg-primary-strong"
+                          >
+                            <Icon name="photo_camera" size={20} /> {s.pkg.status === "DITERIMA_WARGA" ? "Verifikasi ulang" : "Antar & bukti"}
+                          </Link>
+                          <span className="ml-auto flex gap-1">
+                            <IconButton id={`rute-${s.pkg.id}-naik`} icon="arrow_upward" label={`Naikkan ${s.pkg.id} ke urutan ${i}`} onClick={() => move(s.pkg.id, -1)} disabled={i === 0} />
+                            <IconButton id={`rute-${s.pkg.id}-turun`} icon="arrow_downward" label={`Turunkan ${s.pkg.id} ke urutan ${i + 2}`} onClick={() => move(s.pkg.id, 1)} disabled={i === ordered.length - 1} />
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <a
+                            href={contact.whatsappUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex min-h-12 items-center gap-2 rounded-md border border-success bg-success-soft px-3 text-label-lg text-on-success-soft hover:opacity-90"
+                            aria-label={`Kirim pesan WhatsApp ke penerima ${s.pkg.recipient_masked_name} (${contact.displayPhone}, kontak simulasi)`}
+                          >
+                            <Icon name="chat" size={18} /> WhatsApp ({contact.displayPhone})
+                          </a>
+                          <a
+                            href={contact.smsUrl}
+                            className="inline-flex min-h-12 items-center gap-2 rounded-md border border-border-strong bg-surface px-3 text-label-lg hover:bg-primary-soft"
+                            aria-label={`Kirim SMS ke penerima ${s.pkg.recipient_masked_name} (${contact.displayPhone}, kontak simulasi)`}
+                          >
+                            <Icon name="send" size={18} /> SMS
+                          </a>
+                          <span className="text-label-sm text-muted">kontak simulasi</span>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </li>
               );
             })}
