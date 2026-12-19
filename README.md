@@ -19,7 +19,7 @@ SAMPAI melengkapi sistem bansos nasional: **Perlinsos menentukan siapa yang berh
 | Dashboard Dinsos | `/dinsos` | Admin Dinas Sosial |
 | Halaman Warga | `/warga` | Warga penerima (simulasi kanal Lontara+) |
 
-Dokumen terkait: [PRD](docs/prd.md) · [Rencana & keputusan](PLAN.md) · [Arah desain](DESIGN.md) · [Panduan agen](CLAUDE.md)
+Dokumen terkait: [PRD](docs/prd.md) · [Rencana & keputusan](PLAN.md) · [Arah desain](DESIGN.md) · [Panduan agen](readme2.md)
 
 ## Menjalankan
 

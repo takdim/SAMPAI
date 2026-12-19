@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Logo } from "@/components/Logo";
+import { SimBadge } from "@/components/ui/Badge";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { Button } from "@/components/ui/Button";
 import { useApp } from "@/lib/app-context";
@@ -31,6 +32,7 @@ export default function Home() {
       <header className="on-navy bg-navy text-on-navy">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
           <Logo sub="Kota Makassar" />
+          <SimBadge className="!border-white/40 !text-on-navy-muted" />
         </div>
       </header>
 

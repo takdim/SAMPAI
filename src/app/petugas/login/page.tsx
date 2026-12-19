@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useApp } from "@/lib/app-context";
 import { Logo } from "@/components/Logo";
+import { SimBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Field, TextInput } from "@/components/ui/Field";
 import { Icon, type IconName } from "@/components/ui/Icon";
@@ -40,6 +41,7 @@ export default function LoginPage() {
           <Link href="/" className="rounded-md">
             <Logo sub="Portal petugas lapangan" />
           </Link>
+          <SimBadge className="!border-white/40 !text-on-navy-muted" />
         </div>
       </header>
       <main id="konten" className="mx-auto flex max-w-xl flex-col gap-8 px-4 py-8">

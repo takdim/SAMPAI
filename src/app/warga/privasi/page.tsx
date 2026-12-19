@@ -61,7 +61,9 @@ export default function PrivasiPage() {
         <h2 id="hak" className="text-headline-md">Hak Anda</h2>
         <p className="mt-2">
           Anda berhak mengetahui data apa yang dicatat tentang paket Anda dan mengajukan keberatan. Ajukan lewat{" "}
-          <Link href="/warga/sanggah" className="text-primary underline underline-offset-4">formulir sanggah</Link> dengan kategori &quot;Lainnya&quot;.
+          <Link href="/warga/sanggah" className="text-primary underline underline-offset-4">formulir sanggah penyaluran</Link>{" "}
+          (pilihan: Paket belum sampai, Isi paket tidak sesuai, atau Penerima sudah pindah domisili). Untuk pendaftaran atau sanggah kelayakan, gunakan{" "}
+          <a href="https://perlinsos.kemensos.go.id/" target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4">Perlinsos Digital (tab baru)</a>.
         </p>
       </section>
     </article>

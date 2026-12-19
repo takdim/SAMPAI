@@ -25,7 +25,7 @@ function byRules(history: ChatTurn[]): ChatResponse {
   if (last?.role === "tool") {
     const r = last.results[0]?.response as { ditemukan?: boolean; paket?: Record<string, unknown>[] } | undefined;
     if (!r?.ditemukan || !r.paket?.length) {
-      return { type: "text", source: "aturan", text: "Paket dengan data itu tidak ditemukan. Periksa lagi kode paket pada stiker atau kartu, atau coba 4 digit terakhir NIK bersama nama kelurahan." };
+      return { type: "text", source: "aturan", text: "Paket dengan data itu tidak ditemukan. Periksa lagi kode paket pada stiker atau kartu (PKT-XXXX-XX), atau coba kode cek 4 digit bersama nama kelurahan." };
     }
     const p = r.paket[0];
     const parts = [`Paket ${p.kode} untuk ${p.penerima_tersamar}, Kel. ${p.kelurahan}: ${String(p.status).toLowerCase()}.`, String(p.penjelasan)];
@@ -50,7 +50,7 @@ function byRules(history: ChatTurn[]): ChatResponse {
     return { type: "text", source: "aturan", text: "Bila Anda tidak di rumah saat petugas datang, petugas memotret depan rumah dan menjadwalkan kunjungan berikutnya, paling banyak 2 kali. Kirim kode paket Anda untuk melihat jadwal kunjungan berikutnya." };
   }
   if (digits && !kel) return { type: "text", source: "aturan", text: "Sebutkan juga nama kelurahan Anda, misalnya: 4821 Mangasa." };
-  return { type: "text", source: "aturan", text: "Tabe, saya bisa membantu cek posisi paket bansos. Kirim kode paket (contoh PKT-7F3K-21), atau 4 digit terakhir NIK beserta nama kelurahan." };
+  return { type: "text", source: "aturan", text: "Tabe, saya bisa membantu cek posisi paket bansos. Kirim kode paket (contoh PKT-7F3K-21), atau kode cek 4 digit beserta nama kelurahan." };
 }
 
 export async function POST(req: Request) {

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { Logo } from "@/components/Logo";
+import { SimBadge } from "@/components/ui/Badge";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { useSederhana } from "@/lib/use-sederhana";
 
@@ -41,11 +42,14 @@ export function WargaShell({ children }: { children: ReactNode }) {
         {children}
       </main>
       <footer className="border-t border-border">
-        <div className="mx-auto max-w-2xl px-4 py-4 text-body-md text-muted">
-          Prototipe Makassar Hackathon 2026, bukan layanan resmi.{" "}
-          <Link href="/warga/privasi" className="text-primary underline underline-offset-4">
-            Kebijakan privasi
-          </Link>
+        <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-body-md text-muted">
+          <span>
+            Prototipe Makassar Hackathon 2026, bukan layanan resmi.{" "}
+            <Link href="/warga/privasi" className="text-primary underline underline-offset-4">
+              Kebijakan privasi
+            </Link>
+          </span>
+          <SimBadge />
         </div>
       </footer>
 

@@ -78,7 +78,7 @@ Bagian di bawah ini adalah keputusan awal; poin tentang Firebase/Spark tidak ber
 ## Tahapan kerja (satu commit kecil per tahap)
 
 1. **Persiapan** — git, `.gitignore`, PLAN.md.
-2. **Skill & arahan desain** — pasang `antislop` + `antislop-ui`, baca isinya, `DESIGN.md` dari design system Stitch, `CLAUDE.md` (aturan project), referensi Stitch di `design/stitch/`.
+2. **Skill & arahan desain** — pasang `antislop` + `antislop-ui`, baca isinya, `DESIGN.md` dari design system Stitch, `readme2.md` (aturan project), referensi Stitch di `design/stitch/`.
 3. **Fondasi** — Next.js (App Router) + TypeScript + Tailwind; token warna/tipografi/radius/motion dari `DESIGN.md`; font via `next/font`; manifest + service worker PWA.
 4. **Domain & data** — tipe & state machine status paket, util WITA / angka Indonesia / penyamaran / kode paket, aturan terlambat & anomali (≥ 5 paket, radius 15 m, 60 menit), seed deterministik Makassar, `Repository` dengan adapter `LocalDemoRepo` (IndexedDB + BroadcastChannel) dan `FirebaseRepo` (Auth + Firestore `onSnapshot`).
 5. **PWA Petugas** — login + ganti peran cepat (layar 9), gudang & cetak batch QR (12), scan + konfirmasi serah terima berantai (2), daftar antar prioritas (1), bukti terima (3), jadwal ulang (10), riwayat + antrean offline + Sinkronkan Sekarang (11).

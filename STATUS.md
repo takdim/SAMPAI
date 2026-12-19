@@ -67,7 +67,7 @@ Lingkungan uji: Windows 11, Node 26, Laragon MySQL 8.0.30, build produksi Next.j
 
 | Penyesuaian | Commit | Status & catatan |
 | :-- | :-- | :-- |
-| 1. "Sasaran tervalidasi" → "Daftar penerima dari Perlinsos (data simulasi)" | `a1f3a27` | Ditambah `src/lib/domain/perlinsos.ts`, `/api/perlinsos-mock` (komentar SPLP, tanpa NIK), panel impor di `/dinsos/penerima`. Tidak ditemukan logika cek kelayakan untuk dihapus. Enum internal `TERVALIDASI` tetap sesuai aturan `CLAUDE.md`. |
+| 1. "Sasaran tervalidasi" → "Daftar penerima dari Perlinsos (data simulasi)" | `a1f3a27` | Ditambah `src/lib/domain/perlinsos.ts`, `/api/perlinsos-mock` (komentar SPLP, tanpa NIK), panel impor di `/dinsos/penerima`. Tidak ditemukan logika cek kelayakan untuk dihapus. Enum internal `TERVALIDASI` tetap sesuai aturan `readme2.md`. |
 | 2. "Usulkan warga layak" → arahkan ke Perlinsos | `c140e90` | Tidak ditemukan tabel `citizen_reports` maupun tipe `usulan_warga_layak` (repo memakai `disputes`). Ditambah kartu informasi + tautan tab baru ke `https://perlinsos.kemensos.go.id/` di `/warga/sanggah`, serta kategori `PINDAH_DOMISILI` ("Penerima sudah pindah domisili"). |
 | 3. Layar 17 → "Data Alamat Pengantaran" | `a8c4ca1` | Komponen bersama `DeliveryAddressEditor`, akses Admin Dinsos (`/dinsos/penerima`) dan Petugas Kelurahan (`/petugas/alamat`), API `/api/paket/lokasi` (tanpa koordinat ke kelurahan di daftar), indikator *Alamat lengkap* / *Alamat belum diisi*. Aturan `DALAM_PENGANTARAN` wajib lokasi rumah ditegakkan di domain, Mode Demo, dan server. |
 

@@ -18,7 +18,7 @@ const patterns = [
   { label: "em dash", re: /—/ },
 ];
 
-const ROOTS = ["src", "scripts", "public", "firestore.rules", "README.md"];
+const ROOTS = ["src", "mobile/src", "mobile/App.tsx", "mobile-warga/src", "mobile-warga/App.tsx", "scripts", "public", "firestore.rules", "README.md"];
 const EXT = /\.(ts|tsx|js|mjs|json|css|md|rules|webmanifest|html)$/;
 const SELF = join("scripts", "check-kata.mjs");
 

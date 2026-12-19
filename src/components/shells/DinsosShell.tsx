@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useAppData } from "@/lib/app-context";
 import { isDelayed } from "@/lib/domain/rules";
 import { Logo } from "@/components/Logo";
+import { SimBadge } from "@/components/ui/Badge";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { ButtonLink, IconButton } from "@/components/ui/Button";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
@@ -151,6 +152,7 @@ export function DinsosShell({ children }: { children: ReactNode }) {
           <p className="min-w-0 flex-1 truncate text-body-md text-muted">
             <span className="text-on-surface">{user.name}</span> · Dinas Sosial Kota Makassar
           </p>
+          <SimBadge className="hidden sm:inline-flex" />
           <IconButton icon="logout" label="Keluar" onClick={() => void logout()} />
         </header>
         <main id="konten" className="flex-1 px-4 py-6 lg:px-8">
