@@ -208,8 +208,8 @@ function Rute() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="urutan" className="text-title-md">Urutan kunjungan</h2>
           {pending.length > 1 && (
-            <Button variant="secondary" icon="restart_alt" onClick={reset} disabled={!start}>
-              Atur ulang otomatis
+            <Button variant="secondary" icon="near_me" onClick={reset} disabled={!start}>
+              Urutkan terdekat
             </Button>
           )}
         </div>

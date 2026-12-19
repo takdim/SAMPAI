@@ -58,6 +58,14 @@ export async function lookupPublicStatus(baseUrl: string, code: string): Promise
   return postJson<{ results: PublicStatus[] }>(baseUrl, "/api/warga/status", { code: code.trim() });
 }
 
+export async function lookupPublicStatusByDigits(
+  baseUrl: string,
+  last4: string,
+  kelurahan: string,
+): Promise<{ results: PublicStatus[] }> {
+  return postJson<{ results: PublicStatus[] }>(baseUrl, "/api/warga/status", { last4, kelurahan });
+}
+
 export async function submitPublicDispute(
   baseUrl: string,
   payload: { package_id: string; category: DisputeCategory; description: string; photo_data_url?: string | null },

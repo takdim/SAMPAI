@@ -16,7 +16,7 @@ import * as Speech from "expo-speech";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { MaterialIcons } from "@expo/vector-icons";
-import { lookupPublicStatus, sendChatTurn, submitPublicDispute, testServer, type ChatTurn } from "./src/api";
+import { lookupPublicStatus, lookupPublicStatusByDigits, sendChatTurn, submitPublicDispute, testServer, type ChatTurn } from "./src/api";
 import { formatWita, normalizePackageCode, STATUS_LABEL, type DisputeCategory, type PublicStatus } from "./src/types";
 import { COLORS, MONO_FONT, RADIUS, SPACING } from "./src/theme";
 
@@ -24,7 +24,21 @@ const SERVER_KEY = "sampai-warga:server-url";
 const SIMPLE_KEY = "sampai-warga:tampilan-sederhana";
 const DEFAULT_SERVER_URL = "http://192.168.1.7:3005";
 
+const KELURAHAN_LIST = [
+  "Mangasa",
+  "Tallo",
+  "Rappocini",
+  "Panakkukang",
+  "Jongaya",
+  "Bontoala",
+  "Karuwisi",
+  "Antang",
+  "Paccerakkang",
+  "Sudiang",
+] as const;
+
 type WargaTab = "STATUS" | "ASISTEN" | "SANGGAH" | "PRIVASI";
+type LookupMode = "KODE" | "LUPA";
 
 interface ChatBubble {
   id: string;
@@ -123,7 +137,10 @@ function WargaApp() {
   };
 
   // Cek Status
+  const [lookupMode, setLookupMode] = useState<LookupMode>("KODE");
   const [code, setCode] = useState("");
+  const [last4, setLast4] = useState("");
+  const [kelurahan, setKelurahan] = useState<string>(KELURAHAN_LIST[0]);
   const [lookupBusy, setLookupBusy] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [results, setResults] = useState<PublicStatus[] | null>(null);
@@ -209,6 +226,28 @@ function WargaApp() {
       setResults(r.results ?? []);
       if (!r.results?.length) {
         setLookupError("Data paket atau tiket sanggah tidak ditemukan.");
+      }
+    } catch (err) {
+      setLookupError(err instanceof Error ? err.message : "Gagal memeriksa status paket.");
+    } finally {
+      setLookupBusy(false);
+    }
+  };
+
+  const runLookupByDigits = async () => {
+    const digits = last4.replace(/\D/g, "");
+    if (digits.length !== 4) {
+      setLookupError("Masukkan tepat 4 angka kunci cek status Anda (bukan NIK).");
+      return;
+    }
+    setLookupBusy(true);
+    setLookupError(null);
+    setResults(null);
+    try {
+      const r = await lookupPublicStatusByDigits(serverUrl, digits, kelurahan);
+      setResults(r.results ?? []);
+      if (!r.results?.length) {
+        setLookupError("Tidak ditemukan paket dengan kode cek 4 digit dan kelurahan tersebut.");
       }
     } catch (err) {
       setLookupError(err instanceof Error ? err.message : "Gagal memeriksa status paket.");
@@ -445,42 +484,149 @@ function WargaApp() {
             <View style={{ gap: SPACING.md }}>
               <View style={styles.card}>
                 <Text style={[styles.cardTitle, { fontSize: fs(16, 4) }]}>Lacak bantuan Anda</Text>
-                <Text style={[styles.bodyText, { fontSize: fs(13, 4), lineHeight: fs(19, 6) }]}>
-                  Pindai kode QR pada stiker paket atau ketik kode paket / nomor tiket sanggah.
-                </Text>
-                <TextInput
-                  value={code}
-                  onChangeText={setCode}
-                  placeholder="Contoh: PKT-7F3K-21"
-                  placeholderTextColor={COLORS.textMuted}
-                  autoCapitalize="characters"
-                  autoCorrect={false}
-                  style={[styles.input, { fontSize: fs(14, 4), minHeight: simpleMode ? 56 : 48 }]}
-                  accessibilityLabel="Masukkan kode paket atau tiket sanggah"
-                />
-                <View style={styles.actionRow}>
-                  <Pressable
-                    onPress={() => void runLookup(code)}
-                    disabled={lookupBusy}
-                    accessibilityRole="button"
-                    accessibilityLabel="Cek status paket"
-                    style={[styles.btnPrimary, { flex: 1 }, lookupBusy && { opacity: 0.7 }]}
-                  >
-                    <MaterialIcons name="search" size={18} color={COLORS.onPrimary} />
-                    <Text style={styles.btnPrimaryText}>
-                      {lookupBusy ? "Memeriksa..." : "Cek status"}
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => void openScanner()}
-                    accessibilityRole="button"
-                    accessibilityLabel="Pindai QR paket dengan kamera"
-                    style={styles.btnSecondary}
-                  >
-                    <MaterialIcons name="qr-code-scanner" size={18} color={COLORS.primary} />
-                    <Text style={styles.btnSecondaryText}>Scan QR</Text>
-                  </Pressable>
+                <View style={{ flexDirection: "row", gap: 8 }}>
+                  {([
+                    ["KODE", "Kode / tiket"],
+                    ["LUPA", "Lupa kode?"],
+                  ] as const).map(([m, label]) => {
+                    const active = lookupMode === m;
+                    return (
+                      <Pressable
+                        key={m}
+                        onPress={() => {
+                          setLookupMode(m);
+                          setLookupError(null);
+                        }}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: active }}
+                        accessibilityLabel={`Mode cek status ${label}`}
+                        style={{
+                          flex: 1,
+                          minHeight: 48,
+                          borderRadius: RADIUS.md,
+                          borderWidth: 1,
+                          borderColor: active ? COLORS.navy : COLORS.borderStrong,
+                          backgroundColor: active ? COLORS.navy : COLORS.surface,
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: fs(13, 2),
+                            fontWeight: "700",
+                            color: active ? COLORS.onNavy : COLORS.text,
+                          }}
+                        >
+                          {label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
                 </View>
+
+                {lookupMode === "KODE" ? (
+                  <>
+                    <Text style={[styles.bodyText, { fontSize: fs(13, 4), lineHeight: fs(19, 6) }]}>
+                      Pindai kode QR pada stiker paket atau ketik kode paket / nomor tiket sanggah.
+                    </Text>
+                    <TextInput
+                      value={code}
+                      onChangeText={setCode}
+                      placeholder="Contoh: PKT-7F3K-21"
+                      placeholderTextColor={COLORS.textMuted}
+                      autoCapitalize="characters"
+                      autoCorrect={false}
+                      style={[styles.input, { fontSize: fs(14, 4), minHeight: simpleMode ? 56 : 48 }]}
+                      accessibilityLabel="Masukkan kode paket atau tiket sanggah"
+                    />
+                    <View style={styles.actionRow}>
+                      <Pressable
+                        onPress={() => void runLookup(code)}
+                        disabled={lookupBusy}
+                        accessibilityRole="button"
+                        accessibilityLabel="Cek status paket"
+                        style={[styles.btnPrimary, { flex: 1 }, lookupBusy && { opacity: 0.7 }]}
+                      >
+                        <MaterialIcons name="search" size={18} color={COLORS.onPrimary} />
+                        <Text style={styles.btnPrimaryText}>
+                          {lookupBusy ? "Memeriksa..." : "Cek status"}
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => void openScanner()}
+                        accessibilityRole="button"
+                        accessibilityLabel="Pindai QR paket dengan kamera"
+                        style={styles.btnSecondary}
+                      >
+                        <MaterialIcons name="qr-code-scanner" size={18} color={COLORS.primary} />
+                        <Text style={styles.btnSecondaryText}>Scan QR</Text>
+                      </Pressable>
+                    </View>
+                  </>
+                ) : (
+                  <>
+                    <Text style={[styles.bodyText, { fontSize: fs(13, 4), lineHeight: fs(19, 6) }]}>
+                      Masukkan kelurahan penerima dan 4 angka kunci cek status yang diberikan kelurahan (bukan NIK).
+                    </Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }}>
+                      {KELURAHAN_LIST.map((k) => {
+                        const active = kelurahan === k;
+                        return (
+                          <Pressable
+                            key={k}
+                            onPress={() => setKelurahan(k)}
+                            accessibilityRole="radio"
+                            accessibilityState={{ selected: active }}
+                            accessibilityLabel={`Kelurahan ${k}`}
+                            style={{
+                              minHeight: 48,
+                              paddingHorizontal: 14,
+                              borderRadius: RADIUS.full,
+                              borderWidth: 1,
+                              borderColor: active ? COLORS.primary : COLORS.borderStrong,
+                              backgroundColor: active ? COLORS.primarySoft : COLORS.surface,
+                              alignItems: "center",
+                              justifyContent: "center",
+                            }}
+                          >
+                            <Text
+                              style={{
+                                fontSize: fs(13, 2),
+                                fontWeight: active ? "800" : "600",
+                                color: active ? COLORS.navy : COLORS.text,
+                              }}
+                            >
+                              {k}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </ScrollView>
+                    <TextInput
+                      value={last4}
+                      onChangeText={(t) => setLast4(t.replace(/\D/g, "").slice(0, 4))}
+                      placeholder="4 angka kunci (contoh: 1234)"
+                      placeholderTextColor={COLORS.textMuted}
+                      keyboardType="number-pad"
+                      maxLength={4}
+                      style={[styles.input, { fontFamily: MONO_FONT, fontSize: fs(16, 4), minHeight: simpleMode ? 56 : 48 }]}
+                      accessibilityLabel="4 angka kunci cek status (bukan NIK)"
+                    />
+                    <Pressable
+                      onPress={() => void runLookupByDigits()}
+                      disabled={lookupBusy}
+                      accessibilityRole="button"
+                      accessibilityLabel="Cari paket dengan 4 angka kunci"
+                      style={[styles.btnPrimary, lookupBusy && { opacity: 0.7 }]}
+                    >
+                      <MaterialIcons name="search" size={18} color={COLORS.onPrimary} />
+                      <Text style={styles.btnPrimaryText}>
+                        {lookupBusy ? "Memeriksa..." : "Cek status"}
+                      </Text>
+                    </Pressable>
+                  </>
+                )}
                 {lookupError ? (
                   <View style={[styles.banner, styles.bannerWarn]}>
                     <Text style={{ color: COLORS.onWarningSoft, fontSize: 13, fontWeight: "600" }}>
