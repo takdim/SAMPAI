@@ -18,6 +18,8 @@ SAMPAI melengkapi sistem bansos nasional: **Perlinsos menentukan siapa yang berh
 | Aplikasi Petugas (PWA) | `/petugas` | Petugas Gudang, Petugas Kelurahan, Agen Perlinsos |
 | Dashboard Dinsos | `/dinsos` | Admin Dinas Sosial |
 | Halaman Warga | `/warga` | Warga penerima (simulasi kanal Lontara+) |
+| Mobile Petugas (Expo Go) | `mobile/` (port `8081`) | Petugas Gudang, Petugas Kelurahan, Agen Perlinsos |
+| Mobile Warga (Expo Go) | `mobile-warga/` (port `8082`) | Cek status, Scan QR, Lupa kode?, Asisten, Sanggah, Privasi, Tampilan Sederhana + TTS |
 
 Dokumen terkait: [PRD](docs/prd.md) · [Rencana & keputusan](PLAN.md) · [Arah desain](DESIGN.md) · [Panduan agen](readme2.md)
 
@@ -39,6 +41,37 @@ Buka http://localhost:3000. Tanpa konfigurasi apa pun aplikasi berjalan di **Mod
 | `npm run build && npm start` | Build produksi (service worker PWA aktif di mode ini) |
 | `npm run check` | Lint, typecheck, unit test, cek kata terlarang |
 | `npm run db:setup` | Buat database MySQL, tabel, trigger, akun demo, dan 2.000 paket simulasi beserta lokasi rumah fiktif (`-- --reset` untuk membuat ulang; wajib sekali bila database dibuat sebelum fitur lokasi rumah) |
+
+### Aplikasi Mobile di Expo Go (1 server backend, 2 app terpisah)
+
+Kedua aplikasi mobile sama-sama terhubung ke **1 server backend Next.js + MySQL** di port **`3005`**, sehingga data selalu sinkron tanpa duplikasi database.
+
+1. **Terminal 1 (Backend API + Web, port `3005`):**
+   ```powershell
+   npx next dev -H 0.0.0.0 -p 3005
+   ```
+   Pastikan **MySQL** (Laragon/XAMPP) sudah status **Running**. Cek alamat IPv4 Windows dengan `ipconfig` (contoh `192.168.1.7`).
+
+2. **Terminal 2 (`SAMPAI Petugas`, port `8081`):**
+   ```powershell
+   cd mobile
+   npm install
+   npx expo login
+   npm start
+   ```
+
+3. **Terminal 3 (`SAMPAI Warga`, port `8082`):**
+   ```powershell
+   cd mobile-warga
+   npm install
+   npm start
+   ```
+
+4. Buka **Expo Go** di Android/iOS (pastikan satu jaringan Wi-Fi dengan laptop). Di bagian pengaturan server pada masing-masing app, isi:
+   ```text
+   http://<IP-laptop>:3005
+   ```
+   lalu ketuk **Uji koneksi server** hingga tampil status hijau *(MySQL aktif)*.
 
 ### Uji dari HP di jaringan yang sama
 
