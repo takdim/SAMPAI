@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Linking,
@@ -96,24 +96,38 @@ function WargaApp() {
   const [tab, setTab] = useState<WargaTab>("STATUS");
   const [simpleMode, setSimpleMode] = useState(false);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const speechSeqRef = useRef(0);
 
   const fs = (base: number, bump = 4) => (simpleMode ? base + bump : base);
 
   const stopSpeech = () => {
-    void Speech.stop();
+    speechSeqRef.current += 1;
+    void Speech.stop().catch(() => undefined);
     setSpeakingId(null);
   };
 
-  const speak = (id: string, text: string) => {
+  const speak = async (id: string, text: string) => {
     if (speakingId === id) {
       stopSpeech();
       return;
     }
-    void Speech.stop();
+    const clean = text.trim();
+    if (!clean) return;
+    const seq = ++speechSeqRef.current;
     setSpeakingId(id);
-    Speech.speak(text, {
+    try {
+      if (await Speech.isSpeakingAsync()) {
+        await Speech.stop();
+      }
+    } catch {
+      // Abaikan gagal stop sebelum mulai bicara
+    }
+    if (speechSeqRef.current !== seq) return;
+    Speech.speak(clean, {
       language: "id-ID",
       rate: 0.92,
+      volume: 1.0,
+      useApplicationAudioSession: false,
       onDone: () => setSpeakingId((cur) => (cur === id ? null : cur)),
       onStopped: () => setSpeakingId((cur) => (cur === id ? null : cur)),
       onError: () => setSpeakingId((cur) => (cur === id ? null : cur)),
@@ -121,19 +135,15 @@ function WargaApp() {
   };
 
   const toggleSimpleMode = () => {
-    setSimpleMode((prev) => {
-      const next = !prev;
-      void AsyncStorage.setItem(SIMPLE_KEY, next ? "1" : "0").catch(() => undefined);
-      void Speech.stop();
-      setSpeakingId(null);
-      Speech.speak(
-        next
-          ? "Tampilan sederhana aktif. Huruf diperbesar dan tombol bacakan suara siap digunakan."
-          : "Tampilan sederhana dimatikan.",
-        { language: "id-ID", rate: 0.95 },
-      );
-      return next;
-    });
+    const next = !simpleMode;
+    setSimpleMode(next);
+    void AsyncStorage.setItem(SIMPLE_KEY, next ? "1" : "0").catch(() => undefined);
+    void speak(
+      "simple-mode",
+      next
+        ? "Tampilan sederhana aktif. Huruf diperbesar dan tombol bacakan suara siap digunakan."
+        : "Tampilan sederhana dimatikan.",
+    );
   };
 
   // Cek Status
