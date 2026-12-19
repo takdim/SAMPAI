@@ -66,6 +66,7 @@ export function GlassPill({
     return (
       <Pressable
         onPress={onPress}
+        accessibilityRole="button"
         style={({ pressed }) => [styles.glassPill, pressed && { opacity: 0.85 }, style]}
       >
         {children}
@@ -141,6 +142,9 @@ export function PrimaryButton({
     <Pressable
       onPress={onPress}
       disabled={disabled || loading}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: Boolean(disabled || loading), busy: Boolean(loading) }}
       style={({ pressed }) => [
         styles.primaryBtn,
         compact && styles.primaryBtnCompact,
@@ -185,6 +189,9 @@ export function SecondaryButton({
     <Pressable
       onPress={onPress}
       disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: Boolean(disabled) }}
       style={({ pressed }) => [
         styles.secondaryBtn,
         compact && styles.secondaryBtnCompact,
@@ -217,6 +224,9 @@ export function FilterChip({
   return (
     <Pressable
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={typeof count === "number" && count > 0 ? `${label}, ${count}` : label}
+      accessibilityState={{ selected: active }}
       style={({ pressed }) => [
         styles.filterChip,
         active ? styles.filterChipActive : styles.filterChipIdle,
@@ -496,7 +506,7 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   primaryBtnCompact: {
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: SPACING.md,
     borderRadius: RADIUS.full,
   },
@@ -521,7 +531,7 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   secondaryBtnCompact: {
-    minHeight: 42,
+    minHeight: 48,
     paddingHorizontal: 14,
     borderRadius: RADIUS.full,
   },
@@ -537,9 +547,9 @@ const styles = StyleSheet.create({
     opacity: 0.45,
   },
   filterChip: {
-    minHeight: 40,
+    minHeight: 48,
     paddingHorizontal: 18,
-    paddingVertical: 9,
+    paddingVertical: 10,
     borderRadius: RADIUS.full,
     alignItems: "center",
     justifyContent: "center",

@@ -29,7 +29,8 @@
         {
           "cameraPermission": "Izinkan SAMPAI Warga memakai kamera untuk memindai kode QR paket bansos."
         }
-      ]
+      ],
+      "expo-font"
     ]
   }
 }
