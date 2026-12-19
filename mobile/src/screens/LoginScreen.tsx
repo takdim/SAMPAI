@@ -24,7 +24,7 @@ import {
   SecondaryButton,
 } from "../components/UI";
 
-export function LoginScreen({ onOpenWarga }: { onOpenWarga?: () => void }) {
+export function LoginScreen() {
   const insets = useSafeAreaInsets();
   const { serverUrl, updateServerUrl, login } = useApp();
   const [email, setEmail] = useState("");
@@ -192,31 +192,10 @@ export function LoginScreen({ onOpenWarga }: { onOpenWarga?: () => void }) {
             ) : null}
           </Card>
 
-          {onOpenWarga ? (
-            <Card style={{ gap: SPACING.sm, backgroundColor: COLORS.primaryTint, borderColor: COLORS.border }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                <MaterialIcons name="groups" size={24} color={COLORS.primary} />
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 15, fontWeight: "800", color: COLORS.navy }}>
-                    Warga Penerima Bantuan
-                  </Text>
-                  <Text style={{ fontSize: 12, color: COLORS.textMuted, marginTop: 2 }}>
-                    Cek status paket, scan QR, dan ajukan sanggah tanpa login petugas.
-                  </Text>
-                </View>
-              </View>
-              <SecondaryButton
-                title="Buka Mode Warga"
-                icon="search"
-                onPress={onOpenWarga}
-              />
-            </Card>
-          ) : null}
-
           <View style={styles.noteCard}>
             <MaterialIcons name="info-outline" size={18} color={COLORS.primary} />
             <Text style={styles.footerNote}>
-              Mode petugas khusus Petugas Gudang, Petugas Kelurahan, dan Agen Perlinsos. Admin Dinsos tetap memakai web SAMPAI.
+              Khusus Petugas Gudang, Petugas Kelurahan, dan Agen Perlinsos. Warga memakai aplikasi SAMPAI Warga atau web, dan Admin Dinsos memakai web SAMPAI.
             </Text>
           </View>
         </View>

@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "SAMPAI Warga",
+    "slug": "sampai-warga",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "id.makassar.sampai.warga",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Kamera digunakan untuk memindai kode QR pada stiker paket bansos."
+      }
+    },
+    "android": {
+      "package": "id.makassar.sampai.warga",
+      "adaptiveIcon": {
+        "backgroundColor": "#0B1D51",
+        "foregroundImage": "./assets/icon.png"
+      },
+      "permissions": [
+        "CAMERA"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Izinkan SAMPAI Warga memakai kamera untuk memindai kode QR paket bansos."
+        }
+      ]
+    ]
+  }
+}

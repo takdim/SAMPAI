@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
@@ -17,7 +17,6 @@ import { DeliverScreen } from "./src/screens/DeliverScreen";
 import { RescheduleScreen } from "./src/screens/RescheduleScreen";
 import { HistoryScreen } from "./src/screens/HistoryScreen";
 import { AddressScreen } from "./src/screens/AddressScreen";
-import { WargaScreen } from "./src/screens/WargaScreen";
 import { COLORS, RADIUS } from "./src/theme";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -41,7 +40,6 @@ function MainTabs() {
 
 function RootNavigator() {
   const { booting, user } = useApp();
-  const [wargaMode, setWargaMode] = useState(false);
 
   if (booting) {
     return (
@@ -56,10 +54,7 @@ function RootNavigator() {
   }
 
   if (!user) {
-    if (wargaMode) {
-      return <WargaScreen onExit={() => setWargaMode(false)} />;
-    }
-    return <LoginScreen onOpenWarga={() => setWargaMode(true)} />;
+    return <LoginScreen />;
   }
 
   return (

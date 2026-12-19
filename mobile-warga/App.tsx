@@ -1,0 +1,717 @@
+import React, { useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  Linking,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { CameraView, useCameraPermissions } from "expo-camera";
+import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
+import { MaterialIcons } from "@expo/vector-icons";
+import { lookupPublicStatus, submitPublicDispute, testServer } from "./src/api";
+import { formatWita, normalizePackageCode, STATUS_LABEL, type DisputeCategory, type PublicStatus } from "./src/types";
+import { COLORS, MONO_FONT, RADIUS, SPACING } from "./src/theme";
+
+const SERVER_KEY = "sampai-warga:server-url";
+const DEFAULT_SERVER_URL = "http://192.168.1.7:3005";
+
+type WargaTab = "STATUS" | "SANGGAH" | "PRIVASI";
+
+const CITIZEN_CATEGORIES: { id: DisputeCategory; label: string; hint: string }[] = [
+  {
+    id: "BELUM_DITERIMA",
+    label: "Paket belum sampai",
+    hint: "Status di aplikasi tertulis diterima, padahal paket belum sampai ke tangan Anda.",
+  },
+  {
+    id: "TIDAK_UTUH",
+    label: "Isi paket tidak sesuai",
+    hint: "Paket diterima tetapi isi paket kurang, rusak, atau tidak sesuai.",
+  },
+  {
+    id: "PINDAH_DOMISILI",
+    label: "Penerima sudah pindah domisili",
+    hint: "Diteruskan ke Admin Dinsos untuk penyesuaian alamat pengantaran.",
+  },
+];
+
+const DISPUTE_STATUS_LABEL = {
+  BARU: "Baru",
+  DIPROSES: "Diproses",
+  SELESAI: "Selesai",
+} as const;
+
+function WargaApp() {
+  const insets = useSafeAreaInsets();
+  const [serverUrl, setServerUrl] = useState(DEFAULT_SERVER_URL);
+  const [serverOpen, setServerOpen] = useState(false);
+  const [urlDraft, setUrlDraft] = useState(DEFAULT_SERVER_URL);
+  const [testState, setTestState] = useState<{ ok: boolean; text: string } | null>(null);
+  const [testing, setTesting] = useState(false);
+
+  const [tab, setTab] = useState<WargaTab>("STATUS");
+
+  // Cek Status
+  const [code, setCode] = useState("");
+  const [lookupBusy, setLookupBusy] = useState(false);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [results, setResults] = useState<PublicStatus[] | null>(null);
+
+  // Scan QR
+  const [scanOpen, setScanOpen] = useState(false);
+  const [camPerm, requestCamPerm] = useCameraPermissions();
+  const [scannedOnce, setScannedOnce] = useState(false);
+
+  // Sanggah
+  const [dispCode, setDispCode] = useState("");
+  const [dispCat, setDispCat] = useState<DisputeCategory | null>(null);
+  const [dispDesc, setDispDesc] = useState("");
+  const [dispBusy, setDispBusy] = useState(false);
+  const [dispError, setDispError] = useState<string | null>(null);
+  const [ticket, setTicket] = useState<string | null>(null);
+
+  useEffect(() => {
+    AsyncStorage.getItem(SERVER_KEY)
+      .then((saved) => {
+        if (saved && saved.trim()) {
+          setServerUrl(saved.trim());
+          setUrlDraft(saved.trim());
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const handleTestServer = async () => {
+    const clean = urlDraft.trim().replace(/\/+$/, "");
+    if (!clean.startsWith("http://") && !clean.startsWith("https://")) {
+      setTestState({ ok: false, text: "Alamat server harus diawali http:// atau https://" });
+      return;
+    }
+    setTesting(true);
+    setTestState(null);
+    try {
+      const r = await testServer(clean);
+      setServerUrl(clean);
+      setUrlDraft(clean);
+      await AsyncStorage.setItem(SERVER_KEY, clean);
+      setTestState({
+        ok: r.mysql,
+        text: r.mysql
+          ? `Terhubung ke ${clean} (MySQL aktif).`
+          : `Server menjawab di ${clean}, namun MySQL belum berjalan.`,
+      });
+    } catch (err) {
+      setTestState({
+        ok: false,
+        text: err instanceof Error ? err.message : "Gagal terhubung ke server SAMPAI.",
+      });
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  const runLookup = async (rawCode: string) => {
+    const trimmed = rawCode.trim();
+    if (!trimmed) {
+      setLookupError("Masukkan kode paket (contoh PKT-7F3K-21) atau nomor tiket sanggah.");
+      return;
+    }
+    setLookupBusy(true);
+    setLookupError(null);
+    setResults(null);
+    try {
+      const r = await lookupPublicStatus(serverUrl, trimmed);
+      setResults(r.results ?? []);
+      if (!r.results?.length) {
+        setLookupError("Data paket atau tiket sanggah tidak ditemukan.");
+      }
+    } catch (err) {
+      setLookupError(err instanceof Error ? err.message : "Gagal memeriksa status paket.");
+    } finally {
+      setLookupBusy(false);
+    }
+  };
+
+  const openScanner = async () => {
+    if (!camPerm?.granted) {
+      const perm = await requestCamPerm();
+      if (!perm.granted) {
+        setLookupError("Izin kamera ditolak. Anda tetap bisa mengetik kode paket secara manual.");
+        return;
+      }
+    }
+    setScannedOnce(false);
+    setScanOpen(true);
+  };
+
+  const handleQrScanned = (data: string) => {
+    if (scannedOnce) return;
+    setScannedOnce(true);
+    setScanOpen(false);
+    const normalized = normalizePackageCode(data) ?? data.trim();
+    setCode(normalized);
+    setTab("STATUS");
+    void runLookup(normalized);
+  };
+
+  const handleSubmitDispute = async () => {
+    const normalized = normalizePackageCode(dispCode);
+    if (!normalized) {
+      setDispError("Isi kode paket yang valid, contoh PKT-7F3K-21.");
+      return;
+    }
+    if (!dispCat) {
+      setDispError("Pilih jenis kendala penyaluran.");
+      return;
+    }
+    if (dispDesc.trim().length < 10) {
+      setDispError("Ceritakan kendala singkat, minimal 10 karakter.");
+      return;
+    }
+    setDispBusy(true);
+    setDispError(null);
+    try {
+      const r = await submitPublicDispute(serverUrl, {
+        package_id: normalized,
+        category: dispCat,
+        description: dispDesc.trim(),
+        photo_data_url: null,
+      });
+      setTicket(r.ticket);
+      setDispDesc("");
+      setDispCat(null);
+    } catch (err) {
+      setDispError(err instanceof Error ? err.message : "Gagal mengirim sanggah.");
+    } finally {
+      setDispBusy(false);
+    }
+  };
+
+  return (
+    <View style={styles.screen}>
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 28 }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={[styles.hero, { paddingTop: insets.top + 16 }]}>
+          <View style={styles.heroRow}>
+            <View style={styles.logoBox}>
+              <MaterialIcons name="volunteer-activism" size={26} color={COLORS.onPrimary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.brand}>SAMPAI Warga</Text>
+              <Text style={styles.brandSub}>
+                Cek status paket & sanggah penyaluran (Kota Makassar)
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => setServerOpen((v) => !v)}
+              accessibilityRole="button"
+              accessibilityLabel="Atur alamat server SAMPAI"
+              style={styles.serverIconBtn}
+            >
+              <MaterialIcons name="dns" size={20} color={COLORS.onNavy} />
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={styles.body}>
+          {serverOpen ? (
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>Pengaturan Server</Text>
+              <Text style={styles.muted}>
+                Terhubung ke server SAMPAI yang sama dengan petugas (port 3005).
+              </Text>
+              <TextInput
+                value={urlDraft}
+                onChangeText={setUrlDraft}
+                placeholder="http://192.168.1.7:3005"
+                placeholderTextColor={COLORS.textMuted}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+                style={[styles.input, { fontFamily: MONO_FONT }]}
+                accessibilityLabel="Alamat server SAMPAI"
+              />
+              <Pressable
+                onPress={() => void handleTestServer()}
+                disabled={testing}
+                accessibilityRole="button"
+                accessibilityLabel="Uji koneksi server"
+                style={[styles.btnSecondary, testing && { opacity: 0.7 }]}
+              >
+                <MaterialIcons name="wifi-tethering" size={18} color={COLORS.primary} />
+                <Text style={styles.btnSecondaryText}>
+                  {testing ? "Mengecek koneksi..." : "Uji koneksi & simpan"}
+                </Text>
+              </Pressable>
+              {testState ? (
+                <View style={[styles.banner, testState.ok ? styles.bannerOk : styles.bannerErr]}>
+                  <Text style={{ color: testState.ok ? COLORS.onSuccessSoft : COLORS.onDangerSoft, fontSize: 13, fontWeight: "600" }}>
+                    {testState.text}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+
+          <View style={styles.tabRow}>
+            {([
+              ["STATUS", "Cek Status", "search"],
+              ["SANGGAH", "Sanggah", "report"],
+              ["PRIVASI", "Privasi", "lock"],
+            ] as const).map(([key, label, icon]) => {
+              const active = tab === key;
+              return (
+                <Pressable
+                  key={key}
+                  onPress={() => setTab(key)}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={`Tab ${label}`}
+                  style={[styles.tabBtn, active && styles.tabBtnActive]}
+                >
+                  <MaterialIcons name={icon} size={18} color={active ? COLORS.onNavy : COLORS.textMuted} />
+                  <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {tab === "STATUS" ? (
+            <View style={{ gap: SPACING.md }}>
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>Lacak bantuan Anda</Text>
+                <Text style={styles.bodyText}>
+                  Pindai kode QR pada stiker paket atau ketik kode paket / nomor tiket sanggah.
+                </Text>
+                <TextInput
+                  value={code}
+                  onChangeText={setCode}
+                  placeholder="Contoh: PKT-7F3K-21"
+                  placeholderTextColor={COLORS.textMuted}
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  style={styles.input}
+                  accessibilityLabel="Masukkan kode paket atau tiket sanggah"
+                />
+                <View style={styles.actionRow}>
+                  <Pressable
+                    onPress={() => void runLookup(code)}
+                    disabled={lookupBusy}
+                    accessibilityRole="button"
+                    accessibilityLabel="Cek status paket"
+                    style={[styles.btnPrimary, { flex: 1 }, lookupBusy && { opacity: 0.7 }]}
+                  >
+                    <MaterialIcons name="search" size={18} color={COLORS.onPrimary} />
+                    <Text style={styles.btnPrimaryText}>
+                      {lookupBusy ? "Memeriksa..." : "Cek status"}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => void openScanner()}
+                    accessibilityRole="button"
+                    accessibilityLabel="Pindai QR paket dengan kamera"
+                    style={styles.btnSecondary}
+                  >
+                    <MaterialIcons name="qr-code-scanner" size={18} color={COLORS.primary} />
+                    <Text style={styles.btnSecondaryText}>Scan QR</Text>
+                  </Pressable>
+                </View>
+                {lookupError ? (
+                  <View style={[styles.banner, styles.bannerWarn]}>
+                    <Text style={{ color: COLORS.onWarningSoft, fontSize: 13, fontWeight: "600" }}>
+                      {lookupError}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+
+              {lookupBusy ? <ActivityIndicator size="small" color={COLORS.primary} /> : null}
+
+              {results?.map((pkg) => (
+                <View key={pkg.id} style={styles.card}>
+                  <View style={styles.rowBetween}>
+                    <Text style={styles.monoCode}>{pkg.id}</Text>
+                    <View style={[styles.badge, pkg.status === "DITERIMA_WARGA" ? styles.badgeOk : styles.badgeInfo]}>
+                      <Text style={{ fontSize: 11, fontWeight: "800", color: pkg.status === "DITERIMA_WARGA" ? COLORS.onSuccessSoft : COLORS.onPrimarySoft }}>
+                        {STATUS_LABEL[pkg.status]}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={styles.pkgName}>
+                    {pkg.recipient_masked_name} · Kel. {pkg.kelurahan} ({pkg.rt})
+                  </Text>
+                  <Text style={styles.muted}>
+                    {pkg.item_type} · Periode {pkg.period}
+                  </Text>
+
+                  <View style={styles.timeline}>
+                    <Text style={styles.subHeading}>Jejak perjalanan paket</Text>
+                    {pkg.timeline.map((step, i) => (
+                      <View key={`${step.status_after}-${i}`} style={styles.tlItem}>
+                        <View
+                          style={[
+                            styles.tlDot,
+                            { backgroundColor: i === pkg.timeline.length - 1 ? COLORS.primary : COLORS.success },
+                          ]}
+                        />
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.tlTitle}>{STATUS_LABEL[step.status_after]}</Text>
+                          <Text style={styles.muted}>{formatWita(step.timestamp)}</Text>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+
+                  {pkg.disputes?.length > 0 ? (
+                    <View style={styles.disputeBox}>
+                      <Text style={styles.subHeading}>Riwayat sanggah ({pkg.disputes.length})</Text>
+                      {pkg.disputes.map((d) => (
+                        <View key={d.id} style={{ gap: 2 }}>
+                          <Text style={styles.monoSmall}>
+                            {d.id} · {DISPUTE_STATUS_LABEL[d.status]}
+                          </Text>
+                          {d.response_note ? (
+                            <Text style={styles.muted}>Tanggapan: {d.response_note}</Text>
+                          ) : null}
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
+
+                  <Pressable
+                    onPress={() => {
+                      setDispCode(pkg.id);
+                      setTicket(null);
+                      setDispError(null);
+                      setTab("SANGGAH");
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Ajukan sanggah untuk paket ${pkg.id}`}
+                    style={styles.btnSecondary}
+                  >
+                    <MaterialIcons name="report" size={18} color={COLORS.primary} />
+                    <Text style={styles.btnSecondaryText}>Ajukan sanggah paket ini</Text>
+                  </Pressable>
+                </View>
+              ))}
+            </View>
+          ) : null}
+
+          {tab === "SANGGAH" ? (
+            <View style={{ gap: SPACING.md }}>
+              <View style={[styles.card, { backgroundColor: COLORS.primarySoft }]}>
+                <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}>
+                  <MaterialIcons name="info-outline" size={22} color={COLORS.primary} />
+                  <View style={{ flex: 1, gap: 6 }}>
+                    <Text style={styles.cardTitle}>Pendaftaran & sanggah kelayakan</Text>
+                    <Text style={styles.bodyText}>
+                      Ingin mendaftar atau mengusulkan warga yang belum menerima bansos? Pendaftaran dan sanggah kelayakan dilakukan di Perlinsos.
+                    </Text>
+                    <Text style={styles.muted}>
+                      Tidak bisa mendaftar sendiri? Minta bantuan Agen Perlinsos di RT/RW Anda.
+                    </Text>
+                  </View>
+                </View>
+                <Pressable
+                  onPress={() => void Linking.openURL("https://perlinsos.kemensos.go.id/")}
+                  accessibilityRole="link"
+                  accessibilityLabel="Buka Perlinsos di browser (situs resmi pemerintah)"
+                  style={[styles.btnPrimary, { backgroundColor: COLORS.navy }]}
+                >
+                  <MaterialIcons name="open-in-new" size={18} color={COLORS.onNavy} />
+                  <Text style={styles.btnPrimaryText}>Buka Perlinsos</Text>
+                </Pressable>
+              </View>
+
+              {ticket ? (
+                <View style={styles.card}>
+                  <View style={[styles.banner, styles.bannerOk]}>
+                    <Text style={{ color: COLORS.onSuccessSoft, fontSize: 13, fontWeight: "700" }}>
+                      Sanggah penyaluran berhasil dikirim ke Dinas Sosial.
+                    </Text>
+                  </View>
+                  <Text style={styles.bodyText}>Simpan nomor tiket berikut untuk memantau tanggapan:</Text>
+                  <Text style={styles.ticketCode}>{ticket}</Text>
+                  <Pressable
+                    onPress={() => {
+                      setCode(ticket);
+                      setTab("STATUS");
+                      void runLookup(ticket);
+                    }}
+                    style={styles.btnPrimary}
+                  >
+                    <MaterialIcons name="search" size={18} color={COLORS.onPrimary} />
+                    <Text style={styles.btnPrimaryText}>Pantau status sanggah</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <View style={styles.card}>
+                  <Text style={styles.cardTitle}>Ajukan sanggah penyaluran</Text>
+                  <TextInput
+                    value={dispCode}
+                    onChangeText={setDispCode}
+                    placeholder="Kode paket (contoh PKT-7F3K-21)"
+                    placeholderTextColor={COLORS.textMuted}
+                    autoCapitalize="characters"
+                    style={styles.input}
+                    accessibilityLabel="Kode paket yang disanggah"
+                  />
+
+                  <View style={{ gap: 8 }}>
+                    <Text style={styles.subHeading}>Jenis kendala</Text>
+                    {CITIZEN_CATEGORIES.map((c) => {
+                      const active = dispCat === c.id;
+                      return (
+                        <Pressable
+                          key={c.id}
+                          onPress={() => setDispCat(c.id)}
+                          accessibilityRole="radio"
+                          accessibilityState={{ selected: active }}
+                          style={[styles.catCard, active && styles.catCardActive]}
+                        >
+                          <MaterialIcons
+                            name={active ? "radio-button-checked" : "radio-button-unchecked"}
+                            size={20}
+                            color={active ? COLORS.primary : COLORS.textMuted}
+                          />
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.catLabel}>{c.label}</Text>
+                            <Text style={styles.muted}>{c.hint}</Text>
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+
+                  <TextInput
+                    value={dispDesc}
+                    onChangeText={setDispDesc}
+                    placeholder="Ceritakan singkat (tanpa NIK atau nomor HP)"
+                    placeholderTextColor={COLORS.textMuted}
+                    multiline
+                    maxLength={600}
+                    style={[styles.input, { minHeight: 88, textAlignVertical: "top", paddingTop: 12 }]}
+                    accessibilityLabel="Uraian kendala sanggah"
+                  />
+
+                  {dispError ? (
+                    <View style={[styles.banner, styles.bannerErr]}>
+                      <Text style={{ color: COLORS.onDangerSoft, fontSize: 13, fontWeight: "600" }}>
+                        {dispError}
+                      </Text>
+                    </View>
+                  ) : null}
+
+                  <Pressable
+                    onPress={() => void handleSubmitDispute()}
+                    disabled={dispBusy}
+                    accessibilityRole="button"
+                    accessibilityLabel="Kirim laporan sanggah"
+                    style={[styles.btnPrimary, dispBusy && { opacity: 0.7 }]}
+                  >
+                    <MaterialIcons name="send" size={18} color={COLORS.onPrimary} />
+                    <Text style={styles.btnPrimaryText}>
+                      {dispBusy ? "Mengirim..." : "Kirim laporan sanggah"}
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+            </View>
+          ) : null}
+
+          {tab === "PRIVASI" ? (
+            <View style={{ gap: SPACING.md }}>
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>Peran Perlinsos Digital dan SAMPAI</Text>
+                <Text style={styles.bodyText}>
+                  Perlinsos menentukan siapa yang berhak. SAMPAI memastikan bantuannya sampai. Penentuan kelayakan penerima dilakukan Perlinsos Digital (Kemensos), sedangkan SAMPAI mengelola penyaluran paket ber-QR hingga tangan warga.
+                </Text>
+              </View>
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>Pelindungan Data Pribadi (UU PDP)</Text>
+                <Text style={styles.bodyText}>
+                  Aplikasi SAMPAI Warga hanya terhubung ke endpoint publik (`/api/warga/*`) tanpa token petugas dan tanpa koordinat rumah.
+                </Text>
+                <Text style={styles.bodyText}>
+                  Data yang tidak dicatat: NIK, nomor HP, nama lengkap, maupun foto wajah penerima.
+                </Text>
+              </View>
+            </View>
+          ) : null}
+        </View>
+      </ScrollView>
+
+      <Modal visible={scanOpen} animationType="slide" onRequestClose={() => setScanOpen(false)}>
+        <View style={{ flex: 1, backgroundColor: "#000" }}>
+          <CameraView
+            style={StyleSheet.absoluteFill}
+            barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+            onBarcodeScanned={({ data }) => handleQrScanned(data)}
+          />
+          <View style={[styles.modalTop, { paddingTop: insets.top + 12 }]}>
+            <Text style={{ color: COLORS.onNavy, fontSize: 17, fontWeight: "800" }}>Pindai QR Paket</Text>
+            <Pressable
+              onPress={() => setScanOpen(false)}
+              accessibilityRole="button"
+              accessibilityLabel="Tutup kamera pemindai QR"
+              style={{ minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center" }}
+            >
+              <MaterialIcons name="close" size={24} color={COLORS.onNavy} />
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <StatusBar style="light" />
+      <WargaApp />
+    </SafeAreaProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: COLORS.background },
+  hero: {
+    backgroundColor: COLORS.navy,
+    paddingHorizontal: SPACING.lg,
+    paddingBottom: 24,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+  },
+  heroRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  logoBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: COLORS.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  brand: { fontSize: 21, fontWeight: "800", color: COLORS.onNavy },
+  brandSub: { fontSize: 12, color: COLORS.onNavyMuted, marginTop: 2 },
+  serverIconBtn: {
+    minWidth: 48,
+    minHeight: 48,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.navyMuted,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  body: { padding: SPACING.lg, gap: SPACING.md },
+  card: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.lg,
+    gap: SPACING.sm + 2,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  cardTitle: { fontSize: 16, fontWeight: "800", color: COLORS.navy },
+  bodyText: { fontSize: 13, lineHeight: 19, color: COLORS.text },
+  muted: { fontSize: 12, lineHeight: 17, color: COLORS.textMuted },
+  tabRow: { flexDirection: "row", gap: 8 },
+  tabBtn: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+  },
+  tabBtnActive: { backgroundColor: COLORS.navy, borderColor: COLORS.navy },
+  tabLabel: { fontSize: 13, fontWeight: "700", color: COLORS.textMuted },
+  tabLabelActive: { color: COLORS.onNavy },
+  input: {
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 14,
+    fontSize: 14,
+    color: COLORS.text,
+    backgroundColor: COLORS.surface,
+  },
+  actionRow: { flexDirection: "row", gap: 8 },
+  btnPrimary: {
+    minHeight: 48,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  btnPrimaryText: { color: COLORS.onPrimary, fontSize: 14, fontWeight: "800" },
+  btnSecondary: {
+    minHeight: 48,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primaryTint,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  btnSecondaryText: { color: COLORS.primary, fontSize: 13, fontWeight: "800" },
+  banner: { padding: 10, borderRadius: RADIUS.sm },
+  bannerOk: { backgroundColor: COLORS.successSoft },
+  bannerWarn: { backgroundColor: COLORS.warningSoft },
+  bannerErr: { backgroundColor: COLORS.dangerSoft },
+  rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 },
+  monoCode: { fontFamily: MONO_FONT, fontSize: 15, fontWeight: "800", color: COLORS.navy },
+  monoSmall: { fontFamily: MONO_FONT, fontSize: 12, fontWeight: "700", color: COLORS.navy },
+  badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: RADIUS.full },
+  badgeOk: { backgroundColor: COLORS.successSoft },
+  badgeInfo: { backgroundColor: COLORS.primarySoft },
+  pkgName: { fontSize: 14, fontWeight: "700", color: COLORS.text },
+  subHeading: { fontSize: 13, fontWeight: "800", color: COLORS.navy },
+  timeline: { gap: 10, marginTop: 4, paddingTop: 10, borderTopWidth: 1, borderTopColor: COLORS.border },
+  tlItem: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  tlDot: { width: 10, height: 10, borderRadius: 5, marginTop: 5 },
+  tlTitle: { fontSize: 13, fontWeight: "700", color: COLORS.text },
+  disputeBox: { gap: 6, padding: 10, borderRadius: RADIUS.sm, backgroundColor: COLORS.surfaceAlt },
+  ticketCode: { fontFamily: MONO_FONT, fontSize: 26, fontWeight: "800", color: COLORS.navy, textAlign: "center", paddingVertical: 6 },
+  catCard: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    minHeight: 56,
+    padding: 12,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    backgroundColor: COLORS.surface,
+  },
+  catCardActive: { borderColor: COLORS.primary, backgroundColor: COLORS.primaryTint },
+  catLabel: { fontSize: 14, fontWeight: "700", color: COLORS.navy },
+  modalTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    backgroundColor: "rgba(11,29,81,0.75)",
+  },
+});
