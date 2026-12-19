@@ -3,6 +3,8 @@ import type {
   AppUser,
   Package,
   PackageAction,
+  DisputeCategory,
+  PublicStatus,
   ServerStatus,
   Snapshot,
 } from "../types";
@@ -200,4 +202,31 @@ export async function saveRecipientLocation(
       timeoutMs: 20_000,
     },
   );
+}
+
+export async function lookupPublicStatus(
+  baseUrl: string,
+  code: string,
+): Promise<{ results: PublicStatus[] }> {
+  return requestJson<{ results: PublicStatus[] }>(baseUrl, "/api/warga/status", {
+    method: "POST",
+    body: { code: code.trim() },
+    timeoutMs: 12_000,
+  });
+}
+
+export async function submitPublicDispute(
+  baseUrl: string,
+  payload: {
+    package_id: string;
+    category: DisputeCategory;
+    description: string;
+    photo_data_url?: string | null;
+  },
+): Promise<{ ticket: string }> {
+  return requestJson<{ ticket: string }>(baseUrl, "/api/warga/sanggah", {
+    method: "POST",
+    body: payload,
+    timeoutMs: 15_000,
+  });
 }

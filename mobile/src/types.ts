@@ -178,3 +178,39 @@ export interface QueuedAction {
   created_at: number;
   last_error?: string | null;
 }
+
+export type DisputeCategory = "BELUM_DITERIMA" | "TIDAK_UTUH" | "PINDAH_DOMISILI" | "LAINNYA";
+export type DisputeStatus = "BARU" | "DIPROSES" | "SELESAI";
+
+export interface DisputeMessage {
+  id: string;
+  sender: "WARGA" | "DINSOS";
+  status_after: DisputeStatus | null;
+  note: string;
+  created_at: number;
+}
+
+export interface PublicDispute {
+  id: string;
+  category: DisputeCategory;
+  status: DisputeStatus;
+  response_note: string | null;
+  messages: DisputeMessage[];
+  created_at: number;
+  updated_at: number;
+}
+
+export interface PublicStatus {
+  id: string;
+  kelurahan: string;
+  rt: string;
+  recipient_masked_name: string;
+  item_type: string;
+  period: string;
+  status: PackageStatus;
+  priority_home_delivery: boolean;
+  next_visit: NextVisit | null;
+  sanggah_aktif: boolean;
+  disputes: PublicDispute[];
+  timeline: { event: LogEvent; to_stage: Stage; status_after: PackageStatus; timestamp: number }[];
+}
