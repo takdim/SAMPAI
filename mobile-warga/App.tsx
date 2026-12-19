@@ -15,14 +15,35 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { MaterialIcons } from "@expo/vector-icons";
-import { lookupPublicStatus, submitPublicDispute, testServer } from "./src/api";
+import { lookupPublicStatus, sendChatTurn, submitPublicDispute, testServer, type ChatTurn } from "./src/api";
 import { formatWita, normalizePackageCode, STATUS_LABEL, type DisputeCategory, type PublicStatus } from "./src/types";
 import { COLORS, MONO_FONT, RADIUS, SPACING } from "./src/theme";
 
 const SERVER_KEY = "sampai-warga:server-url";
 const DEFAULT_SERVER_URL = "http://192.168.1.7:3005";
 
-type WargaTab = "STATUS" | "SANGGAH" | "PRIVASI";
+type WargaTab = "STATUS" | "ASISTEN" | "SANGGAH" | "PRIVASI";
+
+interface ChatBubble {
+  id: string;
+  sender: "user" | "bot";
+  text: string;
+  source?: "gemini" | "aturan";
+}
+
+const INITIAL_CHAT: ChatBubble[] = [
+  {
+    id: "welcome",
+    sender: "bot",
+    text: "Tabe, saya Asisten SAMPAI. Kirim kode paket Anda (contoh PKT-7F3K-21) untuk cek posisi bansos, atau tanya cara mengajukan sanggah.",
+  },
+];
+
+const QUICK_PROMPTS = [
+  "Cek paket PKT-7F3K-21",
+  "Bagaimana kalau saya tidak di rumah?",
+  "Paket saya belum sampai",
+];
 
 const CITIZEN_CATEGORIES: { id: DisputeCategory; label: string; hint: string }[] = [
   {
@@ -76,6 +97,12 @@ function WargaApp() {
   const [dispBusy, setDispBusy] = useState(false);
   const [dispError, setDispError] = useState<string | null>(null);
   const [ticket, setTicket] = useState<string | null>(null);
+
+  // Asisten
+  const [chatBubbles, setChatBubbles] = useState<ChatBubble[]>(INITIAL_CHAT);
+  const [chatHistory, setChatHistory] = useState<ChatTurn[]>([]);
+  const [chatInput, setChatInput] = useState("");
+  const [chatBusy, setChatBusy] = useState(false);
 
   useEffect(() => {
     AsyncStorage.getItem(SERVER_KEY)
@@ -159,6 +186,78 @@ function WargaApp() {
     setCode(normalized);
     setTab("STATUS");
     void runLookup(normalized);
+  };
+
+  const sendChat = async (rawText: string) => {
+    const text = rawText.trim();
+    if (!text || chatBusy) return;
+    setChatInput("");
+    setChatBusy(true);
+    setChatBubbles((prev) => [...prev, { id: `u-${Date.now()}`, sender: "user", text }]);
+    let nextHistory: ChatTurn[] = [...chatHistory, { role: "user", text }];
+    try {
+      const first = await sendChatTurn(serverUrl, nextHistory);
+      if (first.type === "text") {
+        nextHistory = [...nextHistory, { role: "model", text: first.text, raw: first.raw }];
+        setChatHistory(nextHistory);
+        setChatBubbles((prev) => [
+          ...prev,
+          { id: `b-${Date.now()}`, sender: "bot", text: first.text, source: first.source },
+        ]);
+      } else {
+        const results: { name: string; response: Record<string, unknown> }[] = [];
+        for (const call of first.calls) {
+          if (call.name === "cek_status_paket" && call.args.kode_paket) {
+            const lookup = await lookupPublicStatus(serverUrl, call.args.kode_paket).catch(() => ({ results: [] }));
+            results.push({
+              name: call.name,
+              response: lookup.results.length
+                ? {
+                    ditemukan: true,
+                    paket: lookup.results.map((p) => ({
+                      kode: p.id,
+                      penerima_tersamar: p.recipient_masked_name,
+                      kelurahan: p.kelurahan,
+                      status: STATUS_LABEL[p.status],
+                      penjelasan: `Jenis bantuan: ${p.item_type}, periode ${p.period}.`,
+                      kunjungan_berikutnya: p.next_visit ? `${p.next_visit.date} (${p.next_visit.session})` : null,
+                    })),
+                  }
+                : { ditemukan: false, paket: [] },
+            });
+          } else {
+            results.push({ name: call.name, response: { ditemukan: false, paket: [] } });
+          }
+        }
+        nextHistory = [
+          ...nextHistory,
+          { role: "model_calls", calls: first.calls, raw: first.raw },
+          { role: "tool", results },
+        ];
+        const second = await sendChatTurn(serverUrl, nextHistory);
+        const replyText =
+          second.type === "text"
+            ? second.text
+            : "Maaf, saya belum menemukan informasi tersebut. Coba ketik kode paket langsung di tab Cek Status.";
+        nextHistory = [...nextHistory, { role: "model", text: replyText, raw: second.raw }];
+        setChatHistory(nextHistory);
+        setChatBubbles((prev) => [
+          ...prev,
+          { id: `b-${Date.now()}`, sender: "bot", text: replyText, source: second.source },
+        ]);
+      }
+    } catch (err) {
+      setChatBubbles((prev) => [
+        ...prev,
+        {
+          id: `e-${Date.now()}`,
+          sender: "bot",
+          text: err instanceof Error ? err.message : "Maaf, asisten belum bisa menjawab sekarang.",
+        },
+      ]);
+    } finally {
+      setChatBusy(false);
+    }
   };
 
   const handleSubmitDispute = async () => {
@@ -265,7 +364,8 @@ function WargaApp() {
 
           <View style={styles.tabRow}>
             {([
-              ["STATUS", "Cek Status", "search"],
+              ["STATUS", "Status", "search"],
+              ["ASISTEN", "Asisten", "chat"],
               ["SANGGAH", "Sanggah", "report"],
               ["PRIVASI", "Privasi", "lock"],
             ] as const).map(([key, label, icon]) => {
@@ -404,6 +504,82 @@ function WargaApp() {
                   </Pressable>
                 </View>
               ))}
+            </View>
+          ) : null}
+
+          {tab === "ASISTEN" ? (
+            <View style={{ gap: SPACING.md }}>
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>Tanya asisten</Text>
+                <Text style={styles.muted}>
+                  Asisten hanya membaca paket yang kodenya Anda kirim. Jangan menulis NIK lengkap atau nomor HP.
+                </Text>
+                <View style={{ gap: 10, marginTop: 4 }}>
+                  {chatBubbles.map((b) => (
+                    <View
+                      key={b.id}
+                      style={[
+                        styles.bubble,
+                        b.sender === "user" ? styles.bubbleUser : styles.bubbleBot,
+                      ]}
+                    >
+                      <Text style={b.sender === "user" ? styles.bubbleUserLabel : styles.bubbleBotLabel}>
+                        {b.sender === "user" ? "Anda" : "Asisten"}
+                        {b.source === "aturan" ? " · mode tanpa Gemini" : ""}
+                      </Text>
+                      <Text style={b.sender === "user" ? styles.bubbleUserText : styles.bubbleBotText}>
+                        {b.text}
+                      </Text>
+                    </View>
+                  ))}
+                  {chatBusy ? (
+                    <View style={[styles.bubble, styles.bubbleBot, { flexDirection: "row", alignItems: "center", gap: 8 }]}>
+                      <ActivityIndicator size="small" color={COLORS.primary} />
+                      <Text style={styles.muted}>Sedang menyiapkan jawaban…</Text>
+                    </View>
+                  ) : null}
+                </View>
+
+                <View style={styles.chipWrap}>
+                  {QUICK_PROMPTS.map((prompt) => (
+                    <Pressable
+                      key={prompt}
+                      onPress={() => void sendChat(prompt)}
+                      disabled={chatBusy}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Tanyakan: ${prompt}`}
+                      style={styles.quickChip}
+                    >
+                      <Text style={styles.quickChipText}>{prompt}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+
+                <View style={styles.chatInputRow}>
+                  <TextInput
+                    value={chatInput}
+                    onChangeText={setChatInput}
+                    placeholder="Tulis pertanyaan atau kode paket"
+                    placeholderTextColor={COLORS.textMuted}
+                    style={[styles.input, { flex: 1 }]}
+                    onSubmitEditing={() => void sendChat(chatInput)}
+                    returnKeyType="send"
+                    accessibilityLabel="Tulis pertanyaan untuk asisten SAMPAI"
+                  />
+                  <Pressable
+                    onPress={() => void sendChat(chatInput)}
+                    disabled={chatBusy || !chatInput.trim()}
+                    accessibilityRole="button"
+                    accessibilityLabel="Kirim pertanyaan ke asisten"
+                    style={[
+                      styles.sendIconBtn,
+                      (chatBusy || !chatInput.trim()) && { opacity: 0.5 },
+                    ]}
+                  >
+                    <MaterialIcons name="send" size={20} color={COLORS.onPrimary} />
+                  </Pressable>
+                </View>
+              </View>
             </View>
           ) : null}
 
@@ -713,5 +889,56 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 12,
     backgroundColor: "rgba(11,29,81,0.75)",
+  },
+  bubble: {
+    padding: 12,
+    borderRadius: RADIUS.md,
+    gap: 4,
+    maxWidth: "90%",
+  },
+  bubbleBot: {
+    alignSelf: "flex-start",
+    backgroundColor: COLORS.primaryTint,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  bubbleUser: {
+    alignSelf: "flex-end",
+    backgroundColor: COLORS.navy,
+  },
+  bubbleBotLabel: { fontSize: 11, fontWeight: "700", color: COLORS.textMuted },
+  bubbleUserLabel: { fontSize: 11, fontWeight: "700", color: COLORS.onNavyMuted },
+  bubbleBotText: { fontSize: 13, lineHeight: 19, color: COLORS.text },
+  bubbleUserText: { fontSize: 13, lineHeight: 19, color: COLORS.onNavy },
+  chipWrap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 6,
+  },
+  quickChip: {
+    minHeight: 40,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    backgroundColor: COLORS.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  quickChipText: { fontSize: 12, fontWeight: "700", color: COLORS.navy },
+  chatInputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 6,
+  },
+  sendIconBtn: {
+    minWidth: 48,
+    minHeight: 48,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primary,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

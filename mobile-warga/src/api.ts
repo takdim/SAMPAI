@@ -64,3 +64,17 @@ export async function submitPublicDispute(
 ): Promise<{ ticket: string }> {
   return postJson<{ ticket: string }>(baseUrl, "/api/warga/sanggah", payload);
 }
+
+export type ChatTurn =
+  | { role: "user"; text: string }
+  | { role: "model"; text: string; raw?: unknown }
+  | { role: "model_calls"; calls: { name: string; args: Record<string, string> }[]; raw?: unknown }
+  | { role: "tool"; results: { name: string; response: Record<string, unknown> }[] };
+
+export type ChatResponse =
+  | { type: "text"; text: string; raw?: unknown; source: "gemini" | "aturan" }
+  | { type: "calls"; calls: { name: string; args: Record<string, string> }[]; raw?: unknown; source: "gemini" | "aturan" };
+
+export async function sendChatTurn(baseUrl: string, history: ChatTurn[]): Promise<ChatResponse> {
+  return postJson<ChatResponse>(baseUrl, "/api/ai/chat", { history }, 20_000);
+}
