@@ -297,7 +297,7 @@ function WargaApp() {
     <View style={styles.screen}>
       <ScrollView
         style={styles.screen}
-        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 28 }}
+        contentContainerStyle={{ paddingBottom: 24 }}
         keyboardShouldPersistTaps="handled"
       >
         <View style={[styles.hero, { paddingTop: insets.top + 16 }]}>
@@ -361,30 +361,6 @@ function WargaApp() {
               ) : null}
             </View>
           ) : null}
-
-          <View style={styles.tabRow}>
-            {([
-              ["STATUS", "Status", "search"],
-              ["ASISTEN", "Asisten", "chat"],
-              ["SANGGAH", "Sanggah", "report"],
-              ["PRIVASI", "Privasi", "lock"],
-            ] as const).map(([key, label, icon]) => {
-              const active = tab === key;
-              return (
-                <Pressable
-                  key={key}
-                  onPress={() => setTab(key)}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: active }}
-                  accessibilityLabel={`Tab ${label}`}
-                  style={[styles.tabBtn, active && styles.tabBtnActive]}
-                >
-                  <MaterialIcons name={icon} size={18} color={active ? COLORS.onNavy : COLORS.textMuted} />
-                  <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{label}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
 
           {tab === "STATUS" ? (
             <View style={{ gap: SPACING.md }}>
@@ -727,6 +703,44 @@ function WargaApp() {
         </View>
       </ScrollView>
 
+      {/* Navbar bawah (sama seperti versi website) */}
+      <View
+        accessibilityRole="tablist"
+        style={[
+          styles.bottomNav,
+          { paddingBottom: Math.max(insets.bottom, 8) },
+        ]}
+      >
+        {([
+          ["STATUS", "Cek status", "search"],
+          ["ASISTEN", "Asisten", "chat"],
+          ["SANGGAH", "Sanggah", "report"],
+          ["PRIVASI", "Privasi", "lock"],
+        ] as const).map(([key, label, icon]) => {
+          const active = tab === key;
+          return (
+            <Pressable
+              key={key}
+              onPress={() => setTab(key)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              accessibilityLabel={`Tab ${label}`}
+              style={styles.bottomNavItem}
+            >
+              {active ? <View style={styles.bottomNavIndicator} /> : null}
+              <MaterialIcons
+                name={icon}
+                size={22}
+                color={active ? COLORS.primary : COLORS.textMuted}
+              />
+              <Text style={[styles.bottomNavLabel, active && styles.bottomNavLabelActive]}>
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
       <Modal visible={scanOpen} animationType="slide" onRequestClose={() => setScanOpen(false)}>
         <View style={{ flex: 1, backgroundColor: "#000" }}>
           <CameraView
@@ -800,22 +814,40 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 16, fontWeight: "800", color: COLORS.navy },
   bodyText: { fontSize: 13, lineHeight: 19, color: COLORS.text },
   muted: { fontSize: 12, lineHeight: 17, color: COLORS.textMuted },
-  tabRow: { flexDirection: "row", gap: 8 },
-  tabBtn: {
-    flex: 1,
-    minHeight: 48,
-    borderRadius: RADIUS.full,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+  bottomNav: {
     flexDirection: "row",
+    backgroundColor: COLORS.surface,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    paddingTop: 4,
+  },
+  bottomNavItem: {
+    flex: 1,
+    minHeight: 56,
     alignItems: "center",
     justifyContent: "center",
-    gap: 5,
+    gap: 2,
+    position: "relative",
   },
-  tabBtnActive: { backgroundColor: COLORS.navy, borderColor: COLORS.navy },
-  tabLabel: { fontSize: 13, fontWeight: "700", color: COLORS.textMuted },
-  tabLabelActive: { color: COLORS.onNavy },
+  bottomNavIndicator: {
+    position: "absolute",
+    top: -4,
+    left: "24%",
+    right: "24%",
+    height: 3,
+    borderBottomLeftRadius: 3,
+    borderBottomRightRadius: 3,
+    backgroundColor: COLORS.primary,
+  },
+  bottomNavLabel: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: COLORS.textMuted,
+  },
+  bottomNavLabelActive: {
+    fontWeight: "800",
+    color: COLORS.primary,
+  },
   input: {
     minHeight: 48,
     borderWidth: 1,
