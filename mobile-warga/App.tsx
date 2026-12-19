@@ -12,7 +12,6 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CameraView, useCameraPermissions } from "expo-camera";
-import * as Speech from "expo-speech";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -21,7 +20,7 @@ import { formatWita, normalizePackageCode, STATUS_LABEL, type DisputeCategory, t
 import { COLORS, MONO_FONT, RADIUS, SPACING } from "./src/theme";
 
 const SERVER_KEY = "sampai-warga:server-url";
-const SIMPLE_KEY = "sampai-warga:tampilan-sederhana";
+const SEDERHANA_KEY = "sampai-warga:sederhana";
 const DEFAULT_SERVER_URL = "http://192.168.1.7:3005";
 
 type WargaTab = "STATUS" | "ASISTEN" | "SANGGAH" | "PRIVASI";
@@ -80,47 +79,7 @@ function WargaApp() {
   const [testing, setTesting] = useState(false);
 
   const [tab, setTab] = useState<WargaTab>("STATUS");
-  const [simpleMode, setSimpleMode] = useState(false);
-  const [speakingId, setSpeakingId] = useState<string | null>(null);
-
-  const fs = (base: number, bump = 4) => (simpleMode ? base + bump : base);
-
-  const stopSpeech = () => {
-    void Speech.stop();
-    setSpeakingId(null);
-  };
-
-  const speak = (id: string, text: string) => {
-    if (speakingId === id) {
-      stopSpeech();
-      return;
-    }
-    void Speech.stop();
-    setSpeakingId(id);
-    Speech.speak(text, {
-      language: "id-ID",
-      rate: 0.92,
-      onDone: () => setSpeakingId((cur) => (cur === id ? null : cur)),
-      onStopped: () => setSpeakingId((cur) => (cur === id ? null : cur)),
-      onError: () => setSpeakingId((cur) => (cur === id ? null : cur)),
-    });
-  };
-
-  const toggleSimpleMode = () => {
-    setSimpleMode((prev) => {
-      const next = !prev;
-      void AsyncStorage.setItem(SIMPLE_KEY, next ? "1" : "0").catch(() => undefined);
-      void Speech.stop();
-      setSpeakingId(null);
-      Speech.speak(
-        next
-          ? "Tampilan sederhana aktif. Huruf diperbesar dan tombol bacakan suara siap digunakan."
-          : "Tampilan sederhana dimatikan.",
-        { language: "id-ID", rate: 0.95 },
-      );
-      return next;
-    });
-  };
+  const [sederhana, setSederhana] = useState(false);
 
   // Cek Status
   const [code, setCode] = useState("");
@@ -156,15 +115,20 @@ function WargaApp() {
         }
       })
       .catch(() => undefined);
-    AsyncStorage.getItem(SIMPLE_KEY)
+    AsyncStorage.getItem(SEDERHANA_KEY)
       .then((v) => {
-        if (v === "1") setSimpleMode(true);
+        if (v === "1") setSederhana(true);
       })
       .catch(() => undefined);
-    return () => {
-      void Speech.stop();
-    };
   }, []);
+
+  const toggleSederhana = () => {
+    setSederhana((prev) => {
+      const next = !prev;
+      void AsyncStorage.setItem(SEDERHANA_KEY, next ? "1" : "0").catch(() => undefined);
+      return next;
+    });
+  };
 
   const handleTestServer = async () => {
     const clean = urlDraft.trim().replace(/\/+$/, "");
@@ -251,12 +215,10 @@ function WargaApp() {
       if (first.type === "text") {
         nextHistory = [...nextHistory, { role: "model", text: first.text, raw: first.raw }];
         setChatHistory(nextHistory);
-        const bid = `b-${Date.now()}`;
         setChatBubbles((prev) => [
           ...prev,
-          { id: bid, sender: "bot", text: first.text, source: first.source },
+          { id: `b-${Date.now()}`, sender: "bot", text: first.text, source: first.source },
         ]);
-        if (simpleMode) speak(bid, first.text);
       } else {
         const results: { name: string; response: Record<string, unknown> }[] = [];
         for (const call of first.calls) {
@@ -294,12 +256,10 @@ function WargaApp() {
             : "Maaf, saya belum menemukan informasi tersebut. Coba ketik kode paket langsung di tab Cek Status.";
         nextHistory = [...nextHistory, { role: "model", text: replyText, raw: second.raw }];
         setChatHistory(nextHistory);
-        const bid = `b-${Date.now()}`;
         setChatBubbles((prev) => [
           ...prev,
-          { id: bid, sender: "bot", text: replyText, source: second.source },
+          { id: `b-${Date.now()}`, sender: "bot", text: replyText, source: second.source },
         ]);
-        if (simpleMode) speak(bid, replyText);
       }
     } catch (err) {
       setChatBubbles((prev) => [
@@ -361,35 +321,11 @@ function WargaApp() {
               <MaterialIcons name="volunteer-activism" size={26} color={COLORS.onPrimary} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.brand, { fontSize: fs(21, 3) }]}>SAMPAI Warga</Text>
-              <Text style={[styles.brandSub, { fontSize: fs(12, 2) }]}>
-                Cek status paket & sanggah penyaluran
+              <Text style={styles.brand}>SAMPAI Warga</Text>
+              <Text style={styles.brandSub}>
+                Cek status paket & sanggah penyaluran (Kota Makassar)
               </Text>
             </View>
-            <Pressable
-              onPress={toggleSimpleMode}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: simpleMode }}
-              accessibilityLabel="Tampilan sederhana untuk lansia: perbesar huruf dan aktifkan pembaca suara"
-              style={[
-                styles.simpleBtn,
-                simpleMode && styles.simpleBtnActive,
-              ]}
-            >
-              <MaterialIcons
-                name="format-size"
-                size={18}
-                color={simpleMode ? COLORS.navy : COLORS.onNavy}
-              />
-              <Text
-                style={[
-                  styles.simpleBtnText,
-                  simpleMode && { color: COLORS.navy },
-                ]}
-              >
-                {simpleMode ? "Sederhana: ON" : "Sederhana"}
-              </Text>
-            </Pressable>
             <Pressable
               onPress={() => setServerOpen((v) => !v)}
               accessibilityRole="button"
@@ -399,6 +335,26 @@ function WargaApp() {
               <MaterialIcons name="dns" size={20} color={COLORS.onNavy} />
             </Pressable>
           </View>
+          <Pressable
+            onPress={toggleSederhana}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: sederhana }}
+            accessibilityLabel={
+              sederhana
+                ? "Matikan tampilan sederhana (kembali ke ukuran normal)"
+                : "Aktifkan tampilan sederhana dengan huruf besar dan kontras tinggi"
+            }
+            style={[styles.sederhanaBtn, sederhana && styles.sederhanaBtnActive]}
+          >
+            <MaterialIcons
+              name="text-fields"
+              size={18}
+              color={sederhana ? COLORS.navy : COLORS.onNavy}
+            />
+            <Text style={[styles.sederhanaBtnText, sederhana && styles.sederhanaBtnTextActive]}>
+              {sederhana ? "Tampilan sederhana: Aktif" : "Tampilan sederhana"}
+            </Text>
+          </Pressable>
         </View>
 
         <View style={styles.body}>
@@ -443,9 +399,9 @@ function WargaApp() {
 
           {tab === "STATUS" ? (
             <View style={{ gap: SPACING.md }}>
-              <View style={styles.card}>
-                <Text style={[styles.cardTitle, { fontSize: fs(16, 4) }]}>Lacak bantuan Anda</Text>
-                <Text style={[styles.bodyText, { fontSize: fs(13, 4), lineHeight: fs(19, 6) }]}>
+              <View style={[styles.card, sederhana && styles.cardSimple]}>
+                <Text style={[styles.cardTitle, sederhana && styles.cardTitleSimple]}>Lacak bantuan Anda</Text>
+                <Text style={[styles.bodyText, sederhana && styles.bodyTextSimple]}>
                   Pindai kode QR pada stiker paket atau ketik kode paket / nomor tiket sanggah.
                 </Text>
                 <TextInput
@@ -455,7 +411,7 @@ function WargaApp() {
                   placeholderTextColor={COLORS.textMuted}
                   autoCapitalize="characters"
                   autoCorrect={false}
-                  style={[styles.input, { fontSize: fs(14, 4), minHeight: simpleMode ? 56 : 48 }]}
+                  style={[styles.input, sederhana && styles.inputSimple]}
                   accessibilityLabel="Masukkan kode paket atau tiket sanggah"
                 />
                 <View style={styles.actionRow}>
@@ -464,10 +420,10 @@ function WargaApp() {
                     disabled={lookupBusy}
                     accessibilityRole="button"
                     accessibilityLabel="Cek status paket"
-                    style={[styles.btnPrimary, { flex: 1 }, lookupBusy && { opacity: 0.7 }]}
+                    style={[styles.btnPrimary, { flex: 1 }, sederhana && styles.btnTall, lookupBusy && { opacity: 0.7 }]}
                   >
-                    <MaterialIcons name="search" size={18} color={COLORS.onPrimary} />
-                    <Text style={styles.btnPrimaryText}>
+                    <MaterialIcons name="search" size={sederhana ? 22 : 18} color={COLORS.onPrimary} />
+                    <Text style={[styles.btnPrimaryText, sederhana && styles.btnTextSimple]}>
                       {lookupBusy ? "Memeriksa..." : "Cek status"}
                     </Text>
                   </Pressable>
@@ -475,10 +431,10 @@ function WargaApp() {
                     onPress={() => void openScanner()}
                     accessibilityRole="button"
                     accessibilityLabel="Pindai QR paket dengan kamera"
-                    style={styles.btnSecondary}
+                    style={[styles.btnSecondary, sederhana && styles.btnTall]}
                   >
-                    <MaterialIcons name="qr-code-scanner" size={18} color={COLORS.primary} />
-                    <Text style={styles.btnSecondaryText}>Scan QR</Text>
+                    <MaterialIcons name="qr-code-scanner" size={sederhana ? 22 : 18} color={COLORS.primary} />
+                    <Text style={[styles.btnSecondaryText, sederhana && styles.btnTextSimple]}>Scan QR</Text>
                   </Pressable>
                 </View>
                 {lookupError ? (
@@ -493,47 +449,24 @@ function WargaApp() {
               {lookupBusy ? <ActivityIndicator size="small" color={COLORS.primary} /> : null}
 
               {results?.map((pkg) => (
-                <View key={pkg.id} style={styles.card}>
+                <View key={pkg.id} style={[styles.card, sederhana && styles.cardSimple]}>
                   <View style={styles.rowBetween}>
-                    <Text style={styles.monoCode}>{pkg.id}</Text>
+                    <Text style={[styles.monoCode, sederhana && { fontSize: 19 }]}>{pkg.id}</Text>
                     <View style={[styles.badge, pkg.status === "DITERIMA_WARGA" ? styles.badgeOk : styles.badgeInfo]}>
-                      <Text style={{ fontSize: 11, fontWeight: "800", color: pkg.status === "DITERIMA_WARGA" ? COLORS.onSuccessSoft : COLORS.onPrimarySoft }}>
+                      <Text style={{ fontSize: sederhana ? 14 : 11, fontWeight: "800", color: pkg.status === "DITERIMA_WARGA" ? COLORS.onSuccessSoft : COLORS.onPrimarySoft }}>
                         {STATUS_LABEL[pkg.status]}
                       </Text>
                     </View>
                   </View>
-                  <Text style={[styles.pkgName, { fontSize: fs(14, 4) }]}>
+                  <Text style={[styles.pkgName, sederhana && { fontSize: 18 }]}>
                     {pkg.recipient_masked_name} · Kel. {pkg.kelurahan} ({pkg.rt})
                   </Text>
-                  <Text style={[styles.muted, { fontSize: fs(12, 3), lineHeight: fs(17, 5) }]}>
+                  <Text style={[styles.muted, sederhana && styles.mutedSimple]}>
                     {pkg.item_type} · Periode {pkg.period}
                   </Text>
 
-                  <Pressable
-                    onPress={() => {
-                      const last = pkg.timeline[pkg.timeline.length - 1];
-                      const narration = `Paket ${pkg.id.split("").join(" ")}, untuk ${pkg.recipient_masked_name}, Kelurahan ${pkg.kelurahan}. Status saat ini: ${STATUS_LABEL[pkg.status]}. Jenis bantuan: ${pkg.item_type}, periode ${pkg.period}.${last ? ` Pembaruan terakhir pukul ${formatWita(last.timestamp)}.` : ""}`;
-                      speak(`status-${pkg.id}`, narration);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={speakingId === `status-${pkg.id}` ? "Hentikan pembacaan status" : "Bacakan status paket dengan suara"}
-                    style={[
-                      styles.btnSecondary,
-                      simpleMode && { minHeight: 56, backgroundColor: COLORS.primarySoft },
-                    ]}
-                  >
-                    <MaterialIcons
-                      name={speakingId === `status-${pkg.id}` ? "stop-circle" : "volume-up"}
-                      size={20}
-                      color={COLORS.primary}
-                    />
-                    <Text style={[styles.btnSecondaryText, { fontSize: fs(13, 3) }]}>
-                      {speakingId === `status-${pkg.id}` ? "Hentikan suara" : "Bacakan status"}
-                    </Text>
-                  </Pressable>
-
                   <View style={styles.timeline}>
-                    <Text style={styles.subHeading}>Jejak perjalanan paket</Text>
+                    <Text style={[styles.subHeading, sederhana && { fontSize: 16 }]}>Jejak perjalanan paket</Text>
                     {pkg.timeline.map((step, i) => (
                       <View key={`${step.status_after}-${i}`} style={styles.tlItem}>
                         <View
@@ -543,8 +476,8 @@ function WargaApp() {
                           ]}
                         />
                         <View style={{ flex: 1 }}>
-                          <Text style={styles.tlTitle}>{STATUS_LABEL[step.status_after]}</Text>
-                          <Text style={styles.muted}>{formatWita(step.timestamp)}</Text>
+                          <Text style={[styles.tlTitle, sederhana && { fontSize: 16 }]}>{STATUS_LABEL[step.status_after]}</Text>
+                          <Text style={[styles.muted, sederhana && styles.mutedSimple]}>{formatWita(step.timestamp)}</Text>
                         </View>
                       </View>
                     ))}
@@ -587,9 +520,9 @@ function WargaApp() {
 
           {tab === "ASISTEN" ? (
             <View style={{ gap: SPACING.md }}>
-              <View style={styles.card}>
-                <Text style={styles.cardTitle}>Tanya asisten</Text>
-                <Text style={styles.muted}>
+              <View style={[styles.card, sederhana && styles.cardSimple]}>
+                <Text style={[styles.cardTitle, sederhana && styles.cardTitleSimple]}>Tanya asisten</Text>
+                <Text style={[styles.muted, sederhana && styles.mutedSimple]}>
                   Asisten hanya membaca paket yang kodenya Anda kirim. Jangan menulis NIK lengkap atau nomor HP.
                 </Text>
                 <View style={{ gap: 10, marginTop: 4 }}>
@@ -605,26 +538,9 @@ function WargaApp() {
                         {b.sender === "user" ? "Anda" : "Asisten"}
                         {b.source === "aturan" ? " · mode tanpa Gemini" : ""}
                       </Text>
-                      <Text style={[b.sender === "user" ? styles.bubbleUserText : styles.bubbleBotText, { fontSize: fs(13, 4), lineHeight: fs(19, 6) }]}>
+                      <Text style={[b.sender === "user" ? styles.bubbleUserText : styles.bubbleBotText, sederhana && styles.bodyTextSimple]}>
                         {b.text}
                       </Text>
-                      {b.sender === "bot" ? (
-                        <Pressable
-                          onPress={() => speak(b.id, b.text)}
-                          accessibilityRole="button"
-                          accessibilityLabel={speakingId === b.id ? "Hentikan suara asisten" : "Bacakan jawaban asisten"}
-                          style={styles.bubbleSpeakBtn}
-                        >
-                          <MaterialIcons
-                            name={speakingId === b.id ? "stop-circle" : "volume-up"}
-                            size={16}
-                            color={COLORS.primary}
-                          />
-                          <Text style={[styles.bubbleSpeakText, { fontSize: fs(12, 2) }]}>
-                            {speakingId === b.id ? "Berhenti" : "Bacakan"}
-                          </Text>
-                        </Pressable>
-                      ) : null}
                     </View>
                   ))}
                   {chatBusy ? (
@@ -697,30 +613,10 @@ function WargaApp() {
                   onPress={() => void Linking.openURL("https://perlinsos.kemensos.go.id/")}
                   accessibilityRole="link"
                   accessibilityLabel="Buka Perlinsos di browser (situs resmi pemerintah)"
-                  style={[styles.btnPrimary, { backgroundColor: COLORS.navy, minHeight: simpleMode ? 56 : 48 }]}
+                  style={[styles.btnPrimary, { backgroundColor: COLORS.navy }]}
                 >
                   <MaterialIcons name="open-in-new" size={18} color={COLORS.onNavy} />
-                  <Text style={[styles.btnPrimaryText, { fontSize: fs(14, 3) }]}>Buka Perlinsos</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() =>
-                    speak(
-                      "sanggah-info",
-                      "Ingin mendaftar atau mengusulkan warga yang belum menerima bansos? Pendaftaran dan sanggah kelayakan dilakukan di Perlinsos. Tidak bisa mendaftar sendiri? Minta bantuan Agen Perlinsos di RT atau RW Anda. Untuk kendala paket seperti paket belum sampai, isi paket tidak sesuai, atau penerima sudah pindah domisili, silakan laporkan lewat formulir sanggah di bawah ini.",
-                    )
-                  }
-                  accessibilityRole="button"
-                  accessibilityLabel="Bacakan panduan sanggah dengan suara"
-                  style={[styles.btnSecondary, simpleMode && { minHeight: 56 }]}
-                >
-                  <MaterialIcons
-                    name={speakingId === "sanggah-info" ? "stop-circle" : "volume-up"}
-                    size={18}
-                    color={COLORS.primary}
-                  />
-                  <Text style={[styles.btnSecondaryText, { fontSize: fs(13, 3) }]}>
-                    {speakingId === "sanggah-info" ? "Hentikan suara" : "Bacakan panduan"}
-                  </Text>
+                  <Text style={styles.btnPrimaryText}>Buka Perlinsos</Text>
                 </Pressable>
               </View>
 
@@ -822,18 +718,18 @@ function WargaApp() {
 
           {tab === "PRIVASI" ? (
             <View style={{ gap: SPACING.md }}>
-              <View style={styles.card}>
-                <Text style={styles.cardTitle}>Peran Perlinsos Digital dan SAMPAI</Text>
-                <Text style={styles.bodyText}>
+              <View style={[styles.card, sederhana && styles.cardSimple]}>
+                <Text style={[styles.cardTitle, sederhana && styles.cardTitleSimple]}>Peran Perlinsos Digital dan SAMPAI</Text>
+                <Text style={[styles.bodyText, sederhana && styles.bodyTextSimple]}>
                   Perlinsos menentukan siapa yang berhak. SAMPAI memastikan bantuannya sampai. Penentuan kelayakan penerima dilakukan Perlinsos Digital (Kemensos), sedangkan SAMPAI mengelola penyaluran paket ber-QR hingga tangan warga.
                 </Text>
               </View>
-              <View style={styles.card}>
-                <Text style={styles.cardTitle}>Pelindungan Data Pribadi (UU PDP)</Text>
-                <Text style={styles.bodyText}>
+              <View style={[styles.card, sederhana && styles.cardSimple]}>
+                <Text style={[styles.cardTitle, sederhana && styles.cardTitleSimple]}>Pelindungan Data Pribadi (UU PDP)</Text>
+                <Text style={[styles.bodyText, sederhana && styles.bodyTextSimple]}>
                   Aplikasi SAMPAI Warga hanya terhubung ke endpoint publik (`/api/warga/*`) tanpa token petugas dan tanpa koordinat rumah.
                 </Text>
-                <Text style={styles.bodyText}>
+                <Text style={[styles.bodyText, sederhana && styles.bodyTextSimple]}>
                   Data yang tidak dicatat: NIK, nomor HP, nama lengkap, maupun foto wajah penerima.
                 </Text>
               </View>
@@ -860,22 +756,19 @@ function WargaApp() {
           return (
             <Pressable
               key={key}
-              onPress={() => {
-                stopSpeech();
-                setTab(key);
-              }}
+              onPress={() => setTab(key)}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
               accessibilityLabel={`Tab ${label}`}
-              style={[styles.bottomNavItem, simpleMode && { minHeight: 64 }]}
+              style={styles.bottomNavItem}
             >
               {active ? <View style={styles.bottomNavIndicator} /> : null}
               <MaterialIcons
                 name={icon}
-                size={simpleMode ? 26 : 22}
+                size={sederhana ? 26 : 22}
                 color={active ? COLORS.primary : COLORS.textMuted}
               />
-              <Text style={[styles.bottomNavLabel, { fontSize: fs(11, 2) }, active && styles.bottomNavLabelActive]}>
+              <Text style={[styles.bottomNavLabel, sederhana && { fontSize: 13 }, active && styles.bottomNavLabelActive]}>
                 {label}
               </Text>
             </Pressable>
@@ -936,41 +829,6 @@ const styles = StyleSheet.create({
   },
   brand: { fontSize: 21, fontWeight: "800", color: COLORS.onNavy },
   brandSub: { fontSize: 12, color: COLORS.onNavyMuted, marginTop: 2 },
-  simpleBtn: {
-    minHeight: 48,
-    paddingHorizontal: 10,
-    borderRadius: RADIUS.full,
-    backgroundColor: COLORS.navyMuted,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-  },
-  simpleBtnActive: {
-    backgroundColor: COLORS.warning,
-  },
-  simpleBtnText: {
-    color: COLORS.onNavy,
-    fontSize: 11,
-    fontWeight: "800",
-  },
-  bubbleSpeakBtn: {
-    marginTop: 6,
-    minHeight: 36,
-    alignSelf: "flex-start",
-    paddingHorizontal: 10,
-    borderRadius: RADIUS.full,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  bubbleSpeakText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: COLORS.primary,
-  },
   serverIconBtn: {
     minWidth: 48,
     minHeight: 48,
@@ -979,6 +837,48 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  sederhanaBtn: {
+    marginTop: 12,
+    minHeight: 48,
+    paddingHorizontal: 14,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.45)",
+    backgroundColor: COLORS.navyMuted,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    alignSelf: "flex-start",
+    gap: 8,
+  },
+  sederhanaBtnActive: {
+    backgroundColor: COLORS.warning,
+    borderColor: COLORS.warning,
+  },
+  sederhanaBtnText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: COLORS.onNavy,
+  },
+  sederhanaBtnTextActive: {
+    color: COLORS.navy,
+    fontWeight: "800",
+  },
+  cardSimple: {
+    borderColor: COLORS.navy,
+    borderWidth: 1.5,
+  },
+  cardTitleSimple: { fontSize: 20 },
+  bodyTextSimple: { fontSize: 17, lineHeight: 25 },
+  mutedSimple: { fontSize: 15, lineHeight: 22 },
+  inputSimple: {
+    minHeight: 56,
+    fontSize: 18,
+    borderColor: COLORS.navy,
+    borderWidth: 1.5,
+  },
+  btnTall: { minHeight: 56 },
+  btnTextSimple: { fontSize: 16 },
   body: { padding: SPACING.lg, gap: SPACING.md },
   card: {
     backgroundColor: COLORS.surface,
