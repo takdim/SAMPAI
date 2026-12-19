@@ -14,10 +14,24 @@ export const KELURAHAN_RADIUS_M = 1_000;
 export const GPS_RAPIKAN_M = 30;
 /** Bukti terima dalam radius ini menandai lokasi rumah terverifikasi */
 export const VERIFIKASI_RADIUS_M = 50;
-/** Bukti terima hanya bisa dikirim bila posisi kurir sedekat ini dengan pin rumah (memberi ruang untuk galat GPS ponsel) */
-export const RADIUS_ANTAR_M = 100;
+/** Bukti terima hanya bisa dikirim bila posisi kurir sedekat ini dengan pin rumah (default, dapat diatur Admin Dinsos) */
+export const RADIUS_ANTAR_M = 50;
+export const MIN_RADIUS_ANTAR_M = 10;
+export const MAX_RADIUS_ANTAR_M = 500;
 /** Ukuran grid pengaburan peta agregat */
 export const GRID_KABUR_M = 200;
+
+export function sanitizeDeliveryRadiusM(raw: unknown): { ok: true; value: number } | { ok: false; reason: string } {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) {
+    return { ok: false, reason: `Jarak antar harus berupa angka antara ${MIN_RADIUS_ANTAR_M} m sampai ${MAX_RADIUS_ANTAR_M} m.` };
+  }
+  const rounded = Math.round(n);
+  if (rounded < MIN_RADIUS_ANTAR_M || rounded > MAX_RADIUS_ANTAR_M) {
+    return { ok: false, reason: `Jarak antar harus antara ${MIN_RADIUS_ANTAR_M} m sampai ${MAX_RADIUS_ANTAR_M} m.` };
+  }
+  return { ok: true, value: rounded };
+}
 
 export const SUMBER_LABEL: Record<SumberLokasi, string> = {
   gps: "GPS perangkat",
@@ -142,14 +156,18 @@ export function verifyByProof(loc: RecipientLocation, proof: GeoPoint, at: numbe
  * Penjaga jarak bukti terima: kurir harus berada di dekat rumah penerima.
  * Dipakai di server (sumber kebenaran), Mode Demo, dan tampilan form. Paket tanpa lokasi rumah tidak bisa dibandingkan.
  */
-export function checkDeliveryDistance(home: GeoPoint | null | undefined, point: GeoPoint): { ok: true; meter: number | null } | { ok: false; meter: number; reason: string } {
+export function checkDeliveryDistance(
+  home: GeoPoint | null | undefined,
+  point: GeoPoint,
+  radiusM = RADIUS_ANTAR_M,
+): { ok: true; meter: number | null } | { ok: false; meter: number; reason: string } {
   if (!home) return { ok: true, meter: null };
   const meter = Math.round(distanceM(home, point));
-  if (meter <= RADIUS_ANTAR_M) return { ok: true, meter };
+  if (meter <= radiusM) return { ok: true, meter };
   return {
     ok: false,
     meter,
-    reason: `Posisi Anda ${formatJarak(meter)} dari rumah penerima. Bukti terima hanya bisa dikirim dalam ${RADIUS_ANTAR_M} m dari rumah. Datangi rumah penerima lalu perbarui posisi.`,
+    reason: `Posisi Anda ${formatJarak(meter)} dari rumah penerima. Bukti terima hanya bisa dikirim dalam ${radiusM} m dari rumah. Datangi rumah penerima lalu perbarui posisi.`,
   };
 }
 

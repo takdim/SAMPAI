@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS meta (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 INSERT IGNORE INTO meta (k, v) VALUES ('seq', 0);
+INSERT IGNORE INTO meta (k, v) VALUES ('delivery_radius_m', 50);
 
 CREATE TABLE IF NOT EXISTS users (
   uid VARCHAR(64) PRIMARY KEY,

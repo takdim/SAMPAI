@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  blurPoint, canSeeLocation, checkDeliveryDistance, RADIUS_ANTAR_M, inMakassar, locationWarnings, navigationUrl, nearestNeighborOrder, round6, sanitizeLocationInput, verifyByProof,
+  blurPoint, canSeeLocation, checkDeliveryDistance, MAX_RADIUS_ANTAR_M, MIN_RADIUS_ANTAR_M, RADIUS_ANTAR_M, inMakassar, locationWarnings, navigationUrl, nearestNeighborOrder, round6, sanitizeDeliveryRadiusM, sanitizeLocationInput, verifyByProof,
 } from "@/lib/domain/location";
 import { distanceM, offsetM } from "@/lib/domain/geo";
 import { generateSeed } from "@/lib/seed/generate";
@@ -89,11 +89,20 @@ describe("verifikasi, pengaburan, rute", () => {
     expect(verifyByProof(loc, offsetM(loc, 80, 0), NOW)).toBeNull();
   });
 
-  it("bukti terima ditolak bila kurir lebih dari 100 m dari rumah", () => {
-    expect(checkDeliveryDistance(loc, offsetM(loc, 60, 40)).ok).toBe(true);
+  it("bukti terima ditolak bila kurir lebih dari batas radius (default 50 m, dapat diatur admin)", () => {
+    expect(RADIUS_ANTAR_M).toBe(50);
+    expect(checkDeliveryDistance(loc, offsetM(loc, 30, 30)).ok).toBe(true);
     const jauh = checkDeliveryDistance(loc, offsetM(loc, RADIUS_ANTAR_M + 30, 0));
     expect(jauh.ok).toBe(false);
-    if (!jauh.ok) expect(jauh.reason).toContain("130 m");
+    if (!jauh.ok) expect(jauh.reason).toContain("80 m");
+    // Batas kustom dari Admin Dinsos (mis. 120 m)
+    expect(checkDeliveryDistance(loc, offsetM(loc, 100, 0), 120).ok).toBe(true);
+    expect(checkDeliveryDistance(loc, offsetM(loc, 130, 0), 120).ok).toBe(false);
+    // Validasi batas input admin
+    expect(sanitizeDeliveryRadiusM(50)).toEqual({ ok: true, value: 50 });
+    expect(sanitizeDeliveryRadiusM(MIN_RADIUS_ANTAR_M - 1).ok).toBe(false);
+    expect(sanitizeDeliveryRadiusM(MAX_RADIUS_ANTAR_M + 1).ok).toBe(false);
+    expect(sanitizeDeliveryRadiusM("abc").ok).toBe(false);
     // Paket tanpa lokasi rumah tidak bisa dibandingkan
     expect(checkDeliveryDistance(null, loc)).toEqual({ ok: true, meter: null });
   });

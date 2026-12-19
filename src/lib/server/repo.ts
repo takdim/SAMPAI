@@ -9,7 +9,7 @@ import { lookupKeyHash } from "../domain/hash";
 import { newId, normalizePackageCode, normalizeTicketCode } from "../domain/codes";
 import { kelurahanByName, KELURAHAN } from "../seed/kelurahan";
 import { buildPackagesFromPerlinsos, getMockPerlinsosList } from "../domain/perlinsos";
-import { buildLocation, canSeeLocation, checkDeliveryDistance, sanitizeLocationInput, verifyByProof, type LocationInput } from "../domain/location";
+import { buildLocation, canSeeLocation, checkDeliveryDistance, RADIUS_ANTAR_M, sanitizeDeliveryRadiusM, sanitizeLocationInput, verifyByProof, type LocationInput } from "../domain/location";
 import type {
   AccessAction, AccessLog, AnomalyRecord, AppUser, Dispute, DisputeMessage, HandoverLog, Package, PublicStatus, RecipientLocation, Role,
 } from "../domain/types";
@@ -171,10 +171,42 @@ export async function findUserForLogin(email: string): Promise<(AppUser & { pass
   return r ? { uid: String(r.uid), name: String(r.name), role: r.role as Role, kelurahan: (r.kelurahan as string) ?? null, password_hash: String(r.password_hash) } : null;
 }
 
+/* ---------------- Pengaturan ---------------- */
+
+export async function getDeliveryRadiusM(conn?: PoolConnection): Promise<number> {
+  const exec = conn ?? db();
+  const [rows] = await exec.query<Row[]>("SELECT v FROM meta WHERE k = 'delivery_radius_m'");
+  if (!rows[0]) return RADIUS_ANTAR_M;
+  const checked = sanitizeDeliveryRadiusM(Number(rows[0].v));
+  return checked.ok ? checked.value : RADIUS_ANTAR_M;
+}
+
+export async function setDeliveryRadiusM(user: AppUser, raw: unknown): Promise<{ ok: true; delivery_radius_m: number } | { ok: false; reason: string; status: number }> {
+  const checked = sanitizeDeliveryRadiusM(raw);
+  if (!checked.ok) return { ok: false, reason: checked.reason, status: 400 };
+  const value = checked.value;
+  await tx(async (c) => {
+    await c.query("INSERT INTO meta (k, v) VALUES ('delivery_radius_m', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)", [value]);
+    const seq = await nextSeq(c);
+    const entry: AccessLog = {
+      id: newId("akses"),
+      actor_uid: user.uid,
+      actor_name: user.name,
+      actor_role: user.role,
+      action: "UBAH_PENGATURAN",
+      target: `Radius antar: ${value} m`,
+      at: Date.now(),
+    };
+    await c.query("INSERT INTO access_logs SET ?", [{ ...entry, seq }]);
+  });
+  return { ok: true, delivery_radius_m: value };
+}
+
 /* ---------------- Snapshot bertahap ---------------- */
 
-export async function snapshotSince(user: AppUser, since: number): Promise<{ version: number; full: boolean; data: Snapshot }> {
+export async function snapshotSince(user: AppUser, since: number): Promise<{ version: number; full: boolean; data: Snapshot; settings: { delivery_radius_m: number } }> {
   const version = await currentSeq();
+  const delivery_radius_m = await getDeliveryRadiusM();
   const full = since <= 0;
   const q = async (sql: string, params: unknown[]) => (await db().query<Row[]>(sql, params))[0];
   const dinsos = user.role === "admin_dinsos";
@@ -200,7 +232,7 @@ export async function snapshotSince(user: AppUser, since: number): Promise<{ ver
   const locations = await locationsFor(user, since);
   // Lokasi rumah adalah data pribadi: pengiriman awal ke perangkat dicatat di log akses.
   if (full && locations.length) await logAccess(user, "LIHAT_LOKASI_PENERIMA", `Sinkron perangkat · ${locations.length} titik`);
-  return { version, full, data: { packages, logs, anomalyRecords, disputes, accessLogs, locations } };
+  return { version, full, data: { packages, logs, anomalyRecords, disputes, accessLogs, locations }, settings: { delivery_radius_m } };
 }
 
 /**
@@ -249,7 +281,8 @@ export async function performAction(user: AppUser, a: PackageAction): Promise<{ 
     const built = buildFromAction(current, user, action, { hasLocation: Boolean(home) });
     if (!built.ok) return built;
     if (action.kind === "deliver") {
-      const near = checkDeliveryDistance(home, action.point);
+      const radiusM = await getDeliveryRadiusM(c);
+      const near = checkDeliveryDistance(home, action.point, radiusM);
       if (!near.ok) return { ok: false as const, reason: near.reason };
     }
     const seq = await nextSeq(c);

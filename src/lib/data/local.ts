@@ -8,7 +8,7 @@ import { normalizePackageCode, normalizeTicketCode } from "../domain/codes";
 import { applyPhotoCheck, buildDispute, buildRecipient, toPublicStatus } from "../domain/mutations";
 import { actionPhoto, buildFromAction, type PackageAction, type RecipientRequest } from "../domain/actions";
 import type { AccessAction, AccessLog, AnomalyRecord, AppUser, Dispute, DisputeMessage, HandoverLog, Package, RecipientLocation } from "../domain/types";
-import { buildLocation, checkDeliveryDistance, sanitizeLocationInput, verifyByProof, type LocationInput } from "../domain/location";
+import { buildLocation, checkDeliveryDistance, RADIUS_ANTAR_M, sanitizeDeliveryRadiusM, sanitizeLocationInput, verifyByProof, type LocationInput } from "../domain/location";
 import { newId } from "../domain/codes";
 import { kelurahanByName, KELURAHAN } from "../seed/kelurahan";
 import { buildPackagesFromPerlinsos, getMockPerlinsosList } from "../domain/perlinsos";
@@ -23,6 +23,7 @@ type StoreName = (typeof STORES)[number];
 
 type Msg =
   | { type: "put"; store: Exclude<StoreName, "photos" | "meta">; records: unknown[] }
+  | { type: "settings"; delivery_radius_m: number }
   | { type: "reset" };
 
 export const DEMO_TOTAL = 2000;
@@ -87,9 +88,11 @@ export class LocalDemoSource implements DataSource {
 
   private async readAll() {
     const db = await this.open();
-    const [packages, logs, anomalyRecords, disputes, accessLogs, locations] = await Promise.all([
+    const [packages, logs, anomalyRecords, disputes, accessLogs, locations, radiusMeta] = await Promise.all([
       db.getAll("packages"), db.getAll("logs"), db.getAll("anomalies"), db.getAll("disputes"), db.getAll("access_logs"), db.getAll("locations"),
+      db.get("meta", "delivery_radius_m"),
     ]);
+    const checkedRadius = sanitizeDeliveryRadiusM((radiusMeta as { value?: unknown } | undefined)?.value);
     this.snap = {
       packages: packages as Package[],
       logs: (logs as HandoverLog[]).sort((a, b) => a.timestamp - b.timestamp),
@@ -97,6 +100,7 @@ export class LocalDemoSource implements DataSource {
       disputes: (disputes as Dispute[]).sort((a, b) => b.created_at - a.created_at),
       accessLogs: (accessLogs as AccessLog[]).sort((a, b) => b.at - a.at),
       locations: locations as RecipientLocation[],
+      settings: { delivery_radius_m: checkedRadius.ok ? checkedRadius.value : RADIUS_ANTAR_M },
     };
     this.emit();
   }
@@ -157,6 +161,11 @@ export class LocalDemoSource implements DataSource {
       void this.readAll();
       return;
     }
+    if (msg.type === "settings") {
+      this.snap = { ...this.snap, settings: { delivery_radius_m: msg.delivery_radius_m } };
+      this.emit();
+      return;
+    }
     this.apply(msg.store, msg.records);
     this.emit();
   }
@@ -182,7 +191,8 @@ export class LocalDemoSource implements DataSource {
     const built = buildFromAction(current, user, action, { hasLocation: Boolean(home) });
     if (!built.ok) return built;
     if (action.kind === "deliver") {
-      const near = checkDeliveryDistance(home, action.point);
+      const radiusM = this.snap.settings?.delivery_radius_m ?? RADIUS_ANTAR_M;
+      const near = checkDeliveryDistance(home, action.point, radiusM);
       if (!near.ok) return { ok: false as const, reason: near.reason };
     }
     const photo = action.kind === "reschedule" ? null : actionPhoto(action);
@@ -257,6 +267,19 @@ export class LocalDemoSource implements DataSource {
       skipped,
       packages: created.map((c) => c.pkg),
     };
+  }
+
+  async saveDeliveryRadius(radiusM: number, user: AppUser) {
+    await this.start();
+    const checked = sanitizeDeliveryRadiusM(radiusM);
+    if (!checked.ok) return checked;
+    const db = await this.open();
+    await db.put("meta", { key: "delivery_radius_m", value: checked.value });
+    this.snap = { ...this.snap, settings: { delivery_radius_m: checked.value } };
+    this.channel?.postMessage({ type: "settings", delivery_radius_m: checked.value } satisfies Msg);
+    await this.logAccess(user, "UBAH_PENGATURAN", `Radius antar: ${checked.value} m`);
+    this.emit();
+    return { ok: true as const, delivery_radius_m: checked.value };
   }
 
   async addRecipient(req: RecipientRequest, user: AppUser) {

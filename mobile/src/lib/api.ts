@@ -127,8 +127,8 @@ export async function fetchSnapshotSince(
   baseUrl: string,
   token: string,
   since: number,
-): Promise<{ version: number; full: boolean; data: Snapshot }> {
-  return requestJson<{ version: number; full: boolean; data: Snapshot }>(
+): Promise<{ version: number; full: boolean; data: Snapshot; settings?: { delivery_radius_m: number } }> {
+  return requestJson<{ version: number; full: boolean; data: Snapshot; settings?: { delivery_radius_m: number } }>(
     baseUrl,
     `/api/data?since=${Math.max(0, Math.floor(since))}`,
     { token, timeoutMs: 25_000 },

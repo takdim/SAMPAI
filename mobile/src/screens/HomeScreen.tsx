@@ -18,7 +18,6 @@ import {
   formatDurasi,
   formatWita,
   isDelayed,
-  openMapNavigation,
   ROLE_LABEL,
   witaDateKey,
 } from "../lib/domain";
@@ -518,6 +517,7 @@ export function HomeScreen() {
                     loc={locById.get(pkg.id)}
                     now={now}
                     reverify
+                    onOpenMap={() => stackNav.navigate("Navigation", { packageId: pkg.id })}
                     onDeliver={() => stackNav.navigate("Deliver", { packageId: pkg.id })}
                   />
                 ))}
@@ -592,6 +592,9 @@ export function HomeScreen() {
                         pkg={featuredPkg}
                         loc={locById.get(featuredPkg.id)}
                         now={now}
+                        onOpenMap={() =>
+                          stackNav.navigate("Navigation", { packageId: featuredPkg.id })
+                        }
                         onDeliver={() =>
                           stackNav.navigate("Deliver", { packageId: featuredPkg.id })
                         }
@@ -622,6 +625,9 @@ export function HomeScreen() {
                         pkg={pkg}
                         loc={locById.get(pkg.id)}
                         now={now}
+                        onOpenMap={() =>
+                          stackNav.navigate("Navigation", { packageId: pkg.id })
+                        }
                         onDeliver={() =>
                           stackNav.navigate("Deliver", { packageId: pkg.id })
                         }
@@ -787,12 +793,14 @@ function PastelFeaturedCard({
   loc,
   now,
   reverify = false,
+  onOpenMap,
   onDeliver,
 }: {
   pkg: Package;
   loc?: RecipientLocation;
   now: number;
   reverify?: boolean;
+  onOpenMap: () => void;
   onDeliver: () => void;
 }) {
   const delayed = isDelayed(pkg, now);
@@ -862,9 +870,7 @@ function PastelFeaturedCard({
         <View style={styles.pastelActionLeft}>
           {loc ? (
             <Pressable
-              onPress={() =>
-                void openMapNavigation(loc.lat, loc.lng, pkg.recipient_masked_name)
-              }
+              onPress={onOpenMap}
               style={styles.whiteActionPill}
             >
               <MaterialIcons name="directions" size={15} color={COLORS.navy} />

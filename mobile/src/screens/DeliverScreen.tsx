@@ -20,10 +20,8 @@ import {
   formatJarak,
   formatWita,
   buildRecipientContact,
-  openMapNavigation,
   openRecipientSms,
   openRecipientWhatsApp,
-  RADIUS_ANTAR_M,
 } from "../lib/domain";
 import type { RootStackParamList } from "../navigation";
 import type { AiCheckStatus } from "../types";
@@ -53,7 +51,7 @@ export function DeliverScreen() {
   const insets = useSafeAreaInsets();
   const route = useRoute<RouteProp<RootStackParamList, "Deliver">>();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { user, pkgById, locById, snapshot, deliver } = useApp();
+  const { user, pkgById, locById, deliveryRadiusM, snapshot, deliver } = useApp();
   const gps = useLiveLocation(true);
 
   const pkg = pkgById.get(route.params.packageId);
@@ -94,7 +92,7 @@ export function DeliverScreen() {
 
   const allowed = canDeliver(pkg, user);
   const reschedulable = canReschedule(pkg, user);
-  const distCheck = gps.point ? checkDeliveryDistance(home, gps.point) : null;
+  const distCheck = gps.point ? checkDeliveryDistance(home, gps.point, deliveryRadiusM) : null;
 
   const runFace = (match: boolean) => {
     setFace({ state: "memeriksa" });
@@ -149,7 +147,7 @@ export function DeliverScreen() {
   if (face.state !== "cocok") missing.push("verifikasi wajah cocok");
   if (!photoDataUrl) missing.push("foto serah terima");
   if (gps.status !== "siap" || !gps.point) missing.push("sinyal GPS aktif");
-  if (distCheck && !distCheck.ok) missing.push(`jarak maksimal ${RADIUS_ANTAR_M} m dari rumah`);
+  if (distCheck && !distCheck.ok) missing.push(`jarak maksimal ${deliveryRadiusM} m dari rumah`);
 
   const onSubmit = async () => {
     if (missing.length > 0 || !gps.point || !photoDataUrl || face.state !== "cocok") return;
@@ -202,7 +200,7 @@ export function DeliverScreen() {
                 title="Maps"
                 icon="directions"
                 compact
-                onPress={() => void openMapNavigation(home.lat, home.lng, pkg.recipient_masked_name)}
+                onPress={() => navigation.navigate("Navigation", { packageId: pkg.id })}
               />
             </View>
           ) : null}
@@ -282,7 +280,7 @@ export function DeliverScreen() {
                 />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.stepTitle}>1. Lokasi GPS real-time</Text>
-                  <Text style={styles.mutedSmall}>Batas maksimal {RADIUS_ANTAR_M} m dari rumah</Text>
+                  <Text style={styles.mutedSmall}>Batas maksimal {deliveryRadiusM} m dari rumah</Text>
                 </View>
                 {distCheck ? (
                   <Badge

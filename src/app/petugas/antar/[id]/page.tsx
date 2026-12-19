@@ -11,7 +11,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Badge, PackageCode, PriorityBadge, StatusBadge } from "@/components/ui/Badge";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
 import { LocationRow } from "@/components/LocationRow";
-import { checkDeliveryDistance, formatJarak, RADIUS_ANTAR_M } from "@/lib/domain/location";
+import { checkDeliveryDistance, formatJarak } from "@/lib/domain/location";
 import { buildRecipientContact } from "@/lib/domain/contact";
 import { PhotoCapture, type CapturedPhoto } from "@/components/PhotoCapture";
 import { HomeHint } from "@/components/HomeHint";
@@ -21,7 +21,7 @@ type Face = { state: "belum" } | { state: "memeriksa" } | { state: "cocok"; scor
 export default function BuktiTerimaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const app = useAppData();
-  const { user, pkgById, locById, anomalies, load, deliver, mode, status } = app;
+  const { user, pkgById, locById, deliveryRadiusM, anomalies, load, deliver, mode, status } = app;
   const pkg = pkgById.get(decodeURIComponent(id));
   const home = pkg ? locById.get(pkg.id) : undefined;
   const openAnom = pkg ? anomalies.find((a) => a.status !== "RESOLVED" && a.affected_package_ids.includes(pkg.id)) : undefined;
@@ -36,7 +36,7 @@ export default function BuktiTerimaPage({ params }: { params: Promise<{ id: stri
   // Lokasi simulasi hanya untuk mode demo; di luar itu bukti terima wajib memakai GPS perangkat.
   const allowSimulation = mode !== "server" || Boolean(status?.quick_login);
   const loc = useLocation(home ?? null, !allowSimulation);
-  const near = loc.state === "siap" && loc.point ? checkDeliveryDistance(home, loc.point) : null;
+  const near = loc.state === "siap" && loc.point ? checkDeliveryDistance(home, loc.point, deliveryRadiusM) : null;
 
   useEffect(() => {
     const t = setInterval(() => setClock(Date.now()), 15_000);
@@ -64,7 +64,7 @@ export default function BuktiTerimaPage({ params }: { params: Promise<{ id: stri
     face.state !== "cocok" && "verifikasi wajah cocok",
     !photo && "foto serah terima",
     loc.state !== "siap" && "lokasi GPS",
-    near && !near.ok && `posisi dalam ${RADIUS_ANTAR_M} m dari rumah penerima`,
+    near && !near.ok && `posisi dalam ${deliveryRadiusM} m dari rumah penerima`,
   ].filter(Boolean) as string[];
 
   const submit = async () => {
