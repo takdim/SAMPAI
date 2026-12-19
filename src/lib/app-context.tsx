@@ -17,7 +17,7 @@ import type { PackageAction, RecipientRequest } from "./domain/actions";
 import type { CapturedPoint, RescheduleInput } from "./domain/mutations";
 import { newId } from "./domain/codes";
 import type { AccessAction, Anomaly, AnomalyAction, AnomalyRecord, AppUser, DetectedAnomaly, Package, RecipientLocation } from "./domain/types";
-import { canSeeLocation, type LocationInput } from "./domain/location";
+import { canSeeLocation, RADIUS_ANTAR_M, type LocationInput } from "./domain/location";
 import {
   enqueue, isOnline, listQueue, markFailed, onQueueChange, removeQueued, type PhotoStats, type QueueItem,
 } from "./offline/queue";
@@ -45,6 +45,7 @@ interface AppCtx {
   pkgById: Map<string, Package>;
   /** Lokasi rumah yang boleh dibaca pengguna aktif (agen pemegang paket / Admin Dinsos) */
   locById: Map<string, RecipientLocation>;
+  deliveryRadiusM: number;
   anomalies: Anomaly[];
   now: number;
   source: DataSource | null;
@@ -55,6 +56,7 @@ interface AppCtx {
   addRecipient(req: RecipientRequest): Promise<{ ok: true; pkg: Package; kode4: string; location: RecipientLocation } | { ok: false; reason: string }>;
   saveLocation(packageId: string, lokasi: LocationInput): Promise<{ ok: true; location: RecipientLocation } | { ok: false; reason: string }>;
   importPerlinsos(period: string): Promise<ImportPerlinsosResult | { ok: false; reason: string }>;
+  saveDeliveryRadius(radiusM: number): Promise<{ ok: true; delivery_radius_m: number } | { ok: false; reason: string }>;
   anomalyAction(a: Anomaly, action: AnomalyAction["action"], note: string | null): Promise<void>;
   ensureAnomalySummary(a: Anomaly, force?: boolean): Promise<void>;
   publicLookup(q: PublicQuery): ReturnType<DataSource["publicLookup"]>;
@@ -336,6 +338,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     snapshot,
     pkgById,
     locById,
+    deliveryRadiusM: snapshot.settings?.delivery_radius_m ?? RADIUS_ANTAR_M,
     anomalies,
     now,
     source,
@@ -354,6 +357,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const src = sourceRef.current;
       if (!src || !user) return { ok: false, reason: "Silakan masuk sebagai Admin Dinsos." };
       return src.importPerlinsos(period, user);
+    },
+    saveDeliveryRadius: async (radiusM) => {
+      const src = sourceRef.current;
+      if (!src || !user) return { ok: false, reason: "Silakan masuk sebagai Admin Dinsos." };
+      return src.saveDeliveryRadius(radiusM, user);
     },
     addRecipient: async (req) => {
       const src = sourceRef.current;

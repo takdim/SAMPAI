@@ -136,11 +136,16 @@ export interface AppUser {
   kelurahan: string | null;
 }
 
+export interface AppSettings {
+  delivery_radius_m: number;
+}
+
 export interface Snapshot {
   packages: Package[];
   logs: HandoverLog[];
   anomalyRecords: AnomalyRecord[];
   locations: RecipientLocation[];
+  settings?: AppSettings;
 }
 
 export interface ServerStatus {

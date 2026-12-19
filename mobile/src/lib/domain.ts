@@ -9,7 +9,7 @@ import type {
   Stage,
 } from "../types";
 
-export const RADIUS_ANTAR_M = 100;
+export const RADIUS_ANTAR_M = 50;
 export const MAX_RESCHEDULE = 2;
 export const DELAY_THRESHOLD_MS = 24 * 3_600_000;
 
@@ -58,14 +58,15 @@ export function formatJarak(meter: number): string {
 export function checkDeliveryDistance(
   home: Pick<RecipientLocation, "lat" | "lng"> | null | undefined,
   point: GeoPoint,
+  radiusM = RADIUS_ANTAR_M,
 ): { ok: true; meter: number | null } | { ok: false; meter: number; reason: string } {
   if (!home) return { ok: true, meter: null };
   const meter = Math.round(distanceM(home, point));
-  if (meter <= RADIUS_ANTAR_M) return { ok: true, meter };
+  if (meter <= radiusM) return { ok: true, meter };
   return {
     ok: false,
     meter,
-    reason: `Posisi Anda ${formatJarak(meter)} dari rumah penerima (batas ${RADIUS_ANTAR_M} m). Mendekatlah ke lokasi rumah terlebih dahulu.`,
+    reason: `Posisi Anda ${formatJarak(meter)} dari rumah penerima (batas ${radiusM} m). Mendekatlah ke lokasi rumah terlebih dahulu.`,
   };
 }
 

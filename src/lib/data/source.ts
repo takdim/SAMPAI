@@ -9,6 +9,10 @@ import type {
 
 export type DataMode = "demo" | "server";
 
+export interface AppSettings {
+  delivery_radius_m: number;
+}
+
 export interface Snapshot {
   packages: Package[];
   logs: HandoverLog[];
@@ -17,6 +21,7 @@ export interface Snapshot {
   accessLogs: AccessLog[];
   /** Lokasi rumah: hanya yang boleh dibaca pengguna aktif (lihat canSeeLocation) */
   locations: RecipientLocation[];
+  settings?: AppSettings;
 }
 
 export const EMPTY_SNAPSHOT: Snapshot = { packages: [], logs: [], anomalyRecords: [], disputes: [], accessLogs: [], locations: [] };
@@ -61,6 +66,7 @@ export interface DataSource {
   addRecipient(req: RecipientRequest, user: AppUser): Promise<{ ok: true; pkg: Package; kode4: string; location: RecipientLocation } | { ok: false; reason: string }>;
   saveLocation(packageId: string, lokasi: LocationInput, user: AppUser): Promise<{ ok: true; location: RecipientLocation } | { ok: false; reason: string }>;
   importPerlinsos(period: string, user: AppUser): Promise<ImportPerlinsosResult | { ok: false; reason: string }>;
+  saveDeliveryRadius(radiusM: number, user: AppUser): Promise<{ ok: true; delivery_radius_m: number } | { ok: false; reason: string }>;
 
   saveAnomalyRecord(rec: AnomalyRecord): Promise<void>;
   updateDispute(id: string, patch: Partial<Pick<Dispute, "status" | "response_note">>): Promise<void>;

@@ -62,7 +62,7 @@ export class ServerSource implements DataSource {
     if (this.syncing) return this.syncing;
     this.syncing = (async () => {
       try {
-        const r = await api<{ version: number; full: boolean; data: Snapshot }>(`/api/data?since=${this.version}`);
+        const r = await api<{ version: number; full: boolean; data: Snapshot; settings?: { delivery_radius_m: number } }>(`/api/data?since=${this.version}`);
         if (r.version === this.version && !r.full) return;
         const d = r.data;
         const s = r.full ? EMPTY_SNAPSHOT : this.snap;
@@ -74,6 +74,7 @@ export class ServerSource implements DataSource {
           disputes: upsert(s.disputes, d.disputes).sort((a, b) => b.created_at - a.created_at),
           accessLogs: upsert(s.accessLogs, d.accessLogs).sort((a, b) => b.at - a.at).slice(0, 300),
           locations: upsertBy((l) => l.package_id, s.locations, d.locations ?? []),
+          settings: r.settings ?? s.settings,
         };
         this.version = r.version;
         for (const fn of this.listeners) fn(this.snap);
@@ -127,6 +128,19 @@ export class ServerSource implements DataSource {
   async importPerlinsos(period: string) {
     try {
       const r = await api<ImportPerlinsosResult>("/api/perlinsos-mock", { method: "POST", body: JSON.stringify({ period }) });
+      await this.sync().catch(() => undefined);
+      return r;
+    } catch (e) {
+      return { ok: false as const, reason: (e as Error).message };
+    }
+  }
+
+  async saveDeliveryRadius(radiusM: number) {
+    try {
+      const r = await api<{ ok: true; delivery_radius_m: number }>("/api/pengaturan", {
+        method: "PUT",
+        body: JSON.stringify({ delivery_radius_m: radiusM }),
+      });
       await this.sync().catch(() => undefined);
       return r;
     } catch (e) {

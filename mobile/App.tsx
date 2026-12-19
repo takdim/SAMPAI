@@ -17,6 +17,7 @@ import { DeliverScreen } from "./src/screens/DeliverScreen";
 import { RescheduleScreen } from "./src/screens/RescheduleScreen";
 import { HistoryScreen } from "./src/screens/HistoryScreen";
 import { AddressScreen } from "./src/screens/AddressScreen";
+import { NavigationScreen } from "./src/screens/NavigationScreen";
 import { COLORS, RADIUS } from "./src/theme";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -71,6 +72,11 @@ function RootNavigator() {
         <Stack.Screen
           name="MainTabs"
           component={MainTabs}
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen
+          name="Navigation"
+          component={NavigationScreen}
           options={{ headerShown: false }}
         />
         <Stack.Screen

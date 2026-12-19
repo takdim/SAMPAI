@@ -18,10 +18,8 @@ import {
   formatJarak,
   nearestNeighborOrder,
   buildRecipientContact,
-  openMapNavigation,
   openRecipientSms,
   openRecipientWhatsApp,
-  RADIUS_ANTAR_M,
   routeLengthM,
   witaDateKey,
 } from "../lib/domain";
@@ -55,7 +53,7 @@ export function RouteScreen() {
   const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
   const stackNav = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { user, snapshot, locById, now, syncing, syncNow } = useApp();
+  const { user, snapshot, locById, deliveryRadiusM, now, syncing, syncNow } = useApp();
   const gps = useLiveLocation(isFocused);
   const [order, setOrder] = useState<string[] | null>(null);
 
@@ -321,7 +319,7 @@ export function RouteScreen() {
         ) : (
           ordered.map((item, idx) => {
             const dist = gps.point ? Math.round(distanceM(gps.point, item.loc)) : null;
-            const withinRange = dist !== null && dist <= RADIUS_ANTAR_M;
+            const withinRange = dist !== null && dist <= deliveryRadiusM;
             const cardBg = item.done
               ? COLORS.surface
               : withinRange
@@ -416,11 +414,7 @@ export function RouteScreen() {
                         icon="directions"
                         compact
                         onPress={() =>
-                          void openMapNavigation(
-                            item.loc.lat,
-                            item.loc.lng,
-                            `${item.pkg.id} ${item.pkg.recipient_masked_name}`,
-                          )
+                          stackNav.navigate("Navigation", { packageId: item.pkg.id })
                         }
                         style={{ flex: 1 }}
                       />

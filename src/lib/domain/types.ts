@@ -185,7 +185,8 @@ export type AccessAction =
   | "LIHAT_FOTO_SANGGAH"
   | "UNDUH_LAPORAN_CSV"
   | "CETAK_LAPORAN"
-  | "LIHAT_LOKASI_PENERIMA";
+  | "LIHAT_LOKASI_PENERIMA"
+  | "UBAH_PENGATURAN";
 
 export interface AccessLog {
   id: string;

@@ -14,6 +14,7 @@ const LABEL: Record<AccessAction, string> = {
   UNDUH_LAPORAN_CSV: "Mengunduh laporan CSV",
   CETAK_LAPORAN: "Mencetak laporan",
   LIHAT_LOKASI_PENERIMA: "Membuka lokasi rumah penerima",
+  UBAH_PENGATURAN: "Mengubah pengaturan sistem",
 };
 
 export default function AksesPage() {
