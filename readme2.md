@@ -5,7 +5,7 @@ Spesifikasi: `docs/prd.md`. Rencana & keputusan: `PLAN.md`. Arah desain: `DESIGN
 
 ## Konteks project
 
-- **Tim:** Rahasia Negara (Salman, Chris, Barik). Coding sprint + pitching 8 jam.
+- **Tim:** Rahasia Negara (Salman, Takdim, Barik). Coding sprint + pitching 8 jam.
 - **Penilaian juri:** teknis & kompleksitas MVP 30%, problem-solution fit 25%, UI/UX & aksesibilitas 20%, kelayakan & keberlanjutan 15%, presentasi 10%.
 - **Posisi produk:** "Perlinsos menentukan siapa yang berhak. SAMPAI memastikan bantuannya sampai." Perlinsos Digital (Kemensos) sudah mengurus pendaftaran, verifikasi kelayakan, verifikasi wajah, dan sanggah kelayakan. SAMPAI **tidak menggantikan** Perlinsos; SAMPAI mengisi bagian penyaluran:
   - daftar penerima layak diterima dari Perlinsos (di prototipe: data simulasi);
