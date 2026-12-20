@@ -38,11 +38,32 @@ function CekStatus() {
   const initialKode = params.get("kode") ?? params.get("tiket") ?? "";
   const [tab, setTab] = useState<"kode" | "scan" | "4digit">("kode");
   const [code, setCode] = useState(initialKode);
+  const [kelurahanList, setKelurahanList] = useState<{ id: string; name: string; kecamatan: string }[]>(
+    () => KELURAHAN.map(({ id, name, kecamatan }) => ({ id, name, kecamatan })),
+  );
   const [kelurahan, setKelurahan] = useState(KELURAHAN[0]?.name ?? "");
   const [last4, setLast4] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [state, setState] = useState<State>({ kind: "idle" });
   const [sederhana] = useSederhana();
+
+  useEffect(() => {
+    if (mode !== "server") return;
+    let active = true;
+    fetch("/api/kelurahan", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { kelurahan?: { id: string; name: string; kecamatan: string }[] } | null) => {
+        if (!active || !data?.kelurahan?.length) return;
+        setKelurahanList(data.kelurahan);
+        setKelurahan((prev) =>
+          data.kelurahan!.some((k) => k.name === prev) ? prev : data.kelurahan![0].name,
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [mode]);
 
   const run = useCallback(async (q: PublicQuery) => {
     setState({ kind: "loading" });
@@ -190,7 +211,7 @@ function CekStatus() {
               <Field label="Kelurahan penerima">
                 {(p) => (
                   <Select {...p} value={kelurahan} onChange={(e) => setKelurahan(e.target.value)} className="!rounded-[14px]">
-                    {KELURAHAN.map((k) => <option key={k.id} value={k.name}>Kel. {k.name}</option>)}
+                    {kelurahanList.map((k) => <option key={k.id} value={k.name}>Kel. {k.name}</option>)}
                   </Select>
                 )}
               </Field>

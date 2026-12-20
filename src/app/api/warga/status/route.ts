@@ -1,9 +1,8 @@
 // Cek status warga (mode MySQL). Hanya proyeksi tersamar; tidak ada hash, koordinat, atau nama petugas.
 
 import { dbConfigured } from "@/lib/server/db";
-import { publicByCode, publicByDigits } from "@/lib/server/repo";
+import { isValidKelurahan, publicByCode, publicByDigits } from "@/lib/server/repo";
 import { rateLimit, tooMany } from "@/lib/server/rate-limit";
-import { kelurahanByName } from "@/lib/seed/kelurahan";
 
 export const runtime = "nodejs";
 
@@ -16,8 +15,9 @@ export async function POST(req: Request) {
   }
   // Kunci 4 digit dibatasi ketat agar tidak bisa ditebak beruntun.
   if (!rateLimit(req, "status-4digit", 8, 10 * 60_000)) return tooMany();
-  if (!/^\d{4}$/.test(body.last4 ?? "") || !body.kelurahan || !kelurahanByName(body.kelurahan)) {
+  const kelurahan = (body.kelurahan ?? "").trim();
+  if (!/^\d{4}$/.test(body.last4 ?? "") || !kelurahan || !(await isValidKelurahan(kelurahan))) {
     return Response.json({ error: "Isi tepat 4 angka dan pilih kelurahan." }, { status: 400 });
   }
-  return Response.json({ results: await publicByDigits(body.last4!, body.kelurahan) });
+  return Response.json({ results: await publicByDigits(body.last4!, kelurahan) });
 }

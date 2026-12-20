@@ -9,11 +9,12 @@ config({ path: ".env.local" });
 import { readFileSync } from "node:fs";
 import mysql, { type Connection, type RowDataPacket } from "mysql2/promise";
 import { generateSeed } from "../src/lib/seed/generate";
+import { KELURAHAN } from "../src/lib/seed/kelurahan";
 import { DEMO_USERS, demoEmail } from "../src/lib/seed/users";
 import { hashPassword } from "../src/lib/server/auth";
 import { disputeToRow, locationToRow, logToRow, packageToRow } from "../src/lib/server/repo";
 
-const TABLES = ["photos", "access_logs", "dispute_messages", "disputes", "anomalies", "handover_logs", "recipient_locations", "packages", "users", "meta"];
+const TABLES = ["photos", "access_logs", "dispute_messages", "disputes", "anomalies", "handover_logs", "recipient_locations", "packages", "users", "kelurahan", "meta"];
 
 function fail(msg: string): never {
   console.error(`\n${msg}\n`);
@@ -66,6 +67,15 @@ async function main() {
   }
   await c.query(readFileSync("sql/schema.sql", "utf8"));
   console.log(`Skema siap di database \`${dbName}\` (termasuk trigger append-only).`);
+
+  for (let i = 0; i < KELURAHAN.length; i++) {
+    const k = KELURAHAN[i];
+    await c.query(
+      "INSERT IGNORE INTO kelurahan (id, name, kecamatan, office_lat, office_lng, sort_order) VALUES (?, ?, ?, ?, ?, ?)",
+      [k.id, k.name, k.kecamatan, k.office.lat, k.office.lng, i + 1],
+    );
+  }
+  console.log(`Daftar kelurahan dasar siap (${KELURAHAN.length} entri, entri tambahan tetap dipertahankan).`);
 
   for (const user of DEMO_USERS) {
     await c.query(

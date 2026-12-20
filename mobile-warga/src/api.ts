@@ -79,6 +79,38 @@ export async function testServer(baseUrl: string): Promise<{ mysql: boolean }> {
   }
 }
 
+export type KelurahanOption = { id: string; name: string; kecamatan: string };
+
+export async function fetchKelurahanList(
+  baseUrl: string,
+): Promise<{ kelurahan: KelurahanOption[]; source: "mysql" | "seed" }> {
+  const base = normalizeBaseUrl(baseUrl);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 10_000);
+  try {
+    const res = await fetch(`${base}/api/kelurahan`, {
+      headers: { Accept: "application/json" },
+      signal: ctrl.signal,
+    });
+    if (!res.ok) throw new Error(`Gagal memuat daftar kelurahan (${res.status}).`);
+    const data = (await res.json()) as { kelurahan?: unknown; source?: string };
+    if (!Array.isArray(data.kelurahan)) {
+      throw new Error("Format daftar kelurahan tidak valid.");
+    }
+    const kelurahan: KelurahanOption[] = data.kelurahan
+      .filter((x): x is Record<string, unknown> => Boolean(x && typeof x === "object" && typeof (x as Record<string, unknown>).name === "string"))
+      .map((x) => ({
+        id: typeof x.id === "string" ? x.id : String(x.name),
+        name: String(x.name).trim(),
+        kecamatan: typeof x.kecamatan === "string" ? x.kecamatan : "-",
+      }))
+      .filter((x) => x.name.length > 0);
+    return { kelurahan, source: data.source === "mysql" ? "mysql" : "seed" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function lookupPublicStatus(baseUrl: string, code: string): Promise<{ results: PublicStatus[] }> {
   return postJson<{ results: PublicStatus[] }>(baseUrl, "/api/warga/status", { code: code.trim() }, 20_000);
 }

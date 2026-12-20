@@ -472,6 +472,76 @@ export async function getPhoto(kind: "proof" | "dispute", id: string): Promise<s
   return rows[0] ? String(rows[0].data_url) : null;
 }
 
+/* ---------------- Daftar kelurahan (dinamis dari MySQL) ---------------- */
+
+export type KelurahanItem = { id: string; name: string; kecamatan: string };
+
+let kelurahanTableReady = false;
+async function ensureKelurahanTable() {
+  if (kelurahanTableReady) return;
+  await db().query(`
+    CREATE TABLE IF NOT EXISTS kelurahan (
+      id VARCHAR(64) PRIMARY KEY,
+      name VARCHAR(64) NOT NULL UNIQUE,
+      kecamatan VARCHAR(64) NOT NULL DEFAULT '-',
+      office_lat DOUBLE NULL,
+      office_lng DOUBLE NULL,
+      sort_order INT NOT NULL DEFAULT 100
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
+  const [cnt] = await db().query<Row[]>("SELECT COUNT(*) AS n FROM kelurahan");
+  if (Number(cnt[0]?.n ?? 0) === 0) {
+    for (let i = 0; i < KELURAHAN.length; i++) {
+      const k = KELURAHAN[i];
+      await db().query(
+        "INSERT IGNORE INTO kelurahan (id, name, kecamatan, office_lat, office_lng, sort_order) VALUES (?, ?, ?, ?, ?, ?)",
+        [k.id, k.name, k.kecamatan, k.office.lat, k.office.lng, i + 1],
+      );
+    }
+  }
+  kelurahanTableReady = true;
+}
+
+function slugKelurahan(name: string): string {
+  return name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "kelurahan";
+}
+
+export async function listKelurahan(): Promise<KelurahanItem[]> {
+  await ensureKelurahanTable();
+  const [masterRows] = await db().query<Row[]>(
+    "SELECT id, name, kecamatan FROM kelurahan ORDER BY sort_order ASC, name ASC",
+  );
+  const items: KelurahanItem[] = masterRows.map((r) => ({
+    id: String(r.id),
+    name: String(r.name),
+    kecamatan: String(r.kecamatan || "-"),
+  }));
+  const seen = new Set(items.map((x) => x.name.toLowerCase()));
+
+  // Sertakan juga kelurahan yang sudah muncul di tabel paket (mis. ditambah langsung lewat SQL).
+  const [pkgRows] = await db().query<Row[]>(
+    "SELECT kelurahan AS name, MAX(kecamatan) AS kecamatan FROM packages WHERE kelurahan IS NOT NULL AND TRIM(kelurahan) <> '' GROUP BY kelurahan ORDER BY kelurahan ASC",
+  );
+  for (const r of pkgRows) {
+    const name = String(r.name).trim();
+    if (!name || seen.has(name.toLowerCase())) continue;
+    seen.add(name.toLowerCase());
+    items.push({
+      id: slugKelurahan(name),
+      name,
+      kecamatan: String(r.kecamatan || "-"),
+    });
+  }
+  return items;
+}
+
+export async function isValidKelurahan(name: string): Promise<boolean> {
+  const target = name.trim().toLowerCase();
+  if (!target) return false;
+  const list = await listKelurahan();
+  return list.some((k) => k.name.trim().toLowerCase() === target);
+}
+
 /* ---------------- Publik (warga) ---------------- */
 
 export function lookupSalt(): string {

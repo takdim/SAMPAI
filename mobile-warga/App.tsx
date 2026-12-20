@@ -16,7 +16,7 @@ import * as Speech from "expo-speech";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { MaterialIcons } from "@expo/vector-icons";
-import { lookupPublicStatus, lookupPublicStatusByDigits, sendChatTurn, submitPublicDispute, testServer, type ChatTurn } from "./src/api";
+import { fetchKelurahanList, lookupPublicStatus, lookupPublicStatusByDigits, sendChatTurn, submitPublicDispute, testServer, type ChatTurn, type KelurahanOption } from "./src/api";
 import { formatWita, normalizePackageCode, STATUS_LABEL, type DisputeCategory, type PublicStatus } from "./src/types";
 import { COLORS, MONO_FONT, RADIUS, SPACING } from "./src/theme";
 
@@ -24,18 +24,18 @@ const SERVER_KEY = "sampai-warga:server-url";
 const SIMPLE_KEY = "sampai-warga:tampilan-sederhana";
 const DEFAULT_SERVER_URL = "http://10.70.11.5:3005";
 
-const KELURAHAN_LIST = [
-  "Mangasa",
-  "Tallo",
-  "Rappocini",
-  "Panakkukang",
-  "Jongaya",
-  "Bontoala",
-  "Karuwisi",
-  "Antang",
-  "Paccerakkang",
-  "Sudiang",
-] as const;
+const DEFAULT_KELURAHAN_LIST: KelurahanOption[] = [
+  { id: "mangasa", name: "Mangasa", kecamatan: "Tamalate" },
+  { id: "tallo", name: "Tallo", kecamatan: "Tallo" },
+  { id: "rappocini", name: "Rappocini", kecamatan: "Rappocini" },
+  { id: "panakkukang", name: "Panakkukang", kecamatan: "Panakkukang" },
+  { id: "jongaya", name: "Jongaya", kecamatan: "Tamalate" },
+  { id: "bontoala", name: "Bontoala", kecamatan: "Bontoala" },
+  { id: "karuwisi", name: "Karuwisi", kecamatan: "Panakkukang" },
+  { id: "antang", name: "Antang", kecamatan: "Manggala" },
+  { id: "paccerakkang", name: "Paccerakkang", kecamatan: "Biringkanaya" },
+  { id: "sudiang", name: "Sudiang", kecamatan: "Biringkanaya" },
+];
 
 type WargaTab = "STATUS" | "ASISTEN" | "SANGGAH" | "PRIVASI";
 type LookupMode = "KODE" | "LUPA";
@@ -150,11 +150,30 @@ function WargaApp() {
   const [lookupMode, setLookupMode] = useState<LookupMode>("KODE");
   const [code, setCode] = useState("");
   const [last4, setLast4] = useState("");
-  const [kelurahan, setKelurahan] = useState<string>(KELURAHAN_LIST[0]);
+  const [kelurahanList, setKelurahanList] = useState<KelurahanOption[]>(DEFAULT_KELURAHAN_LIST);
+  const [kelurahan, setKelurahan] = useState<string>(DEFAULT_KELURAHAN_LIST[0].name);
   const [kelModalOpen, setKelModalOpen] = useState(false);
+  const [kelLoading, setKelLoading] = useState(false);
   const [lookupBusy, setLookupBusy] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [results, setResults] = useState<PublicStatus[] | null>(null);
+
+  const refreshKelurahan = async (baseUrl: string) => {
+    setKelLoading(true);
+    try {
+      const res = await fetchKelurahanList(baseUrl);
+      if (res.kelurahan.length > 0) {
+        setKelurahanList(res.kelurahan);
+        setKelurahan((prev) =>
+          res.kelurahan.some((item) => item.name === prev) ? prev : res.kelurahan[0].name,
+        );
+      }
+    } catch {
+      // Tetap gunakan daftar yang sudah ada bila server belum dapat dijangkau.
+    } finally {
+      setKelLoading(false);
+    }
+  };
 
   // Scan QR
   const [scanOpen, setScanOpen] = useState(false);
@@ -178,12 +197,16 @@ function WargaApp() {
   useEffect(() => {
     AsyncStorage.getItem(SERVER_KEY)
       .then((saved) => {
+        const target = saved && saved.trim() ? saved.trim() : DEFAULT_SERVER_URL;
         if (saved && saved.trim()) {
-          setServerUrl(saved.trim());
-          setUrlDraft(saved.trim());
+          setServerUrl(target);
+          setUrlDraft(target);
         }
+        void refreshKelurahan(target);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        void refreshKelurahan(DEFAULT_SERVER_URL);
+      });
     AsyncStorage.getItem(SIMPLE_KEY)
       .then((v) => {
         if (v === "1") setSimpleMode(true);
@@ -207,6 +230,7 @@ function WargaApp() {
       setServerUrl(clean);
       setUrlDraft(clean);
       await AsyncStorage.setItem(SERVER_KEY, clean);
+      void refreshKelurahan(clean);
       setTestState({
         ok: r.mysql,
         text: r.mysql
@@ -583,7 +607,10 @@ function WargaApp() {
                     <View style={{ gap: 4 }}>
                       <Text style={[styles.subHeading, { fontSize: fs(13, 3) }]}>Kelurahan penerima</Text>
                       <Pressable
-                        onPress={() => setKelModalOpen(true)}
+                        onPress={() => {
+                          setKelModalOpen(true);
+                          void refreshKelurahan(serverUrl);
+                        }}
                         accessibilityRole="button"
                         accessibilityLabel={`Kelurahan penerima: ${kelurahan}. Ketuk untuk mengganti`}
                         style={[
@@ -1048,7 +1075,10 @@ function WargaApp() {
             }}
           >
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-              <Text style={[styles.cardTitle, { fontSize: fs(16, 3) }]}>Pilih kelurahan penerima</Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <Text style={[styles.cardTitle, { fontSize: fs(16, 3) }]}>Pilih kelurahan penerima</Text>
+                {kelLoading ? <ActivityIndicator size="small" color={COLORS.primary} /> : null}
+              </View>
               <Pressable
                 onPress={() => setKelModalOpen(false)}
                 accessibilityRole="button"
@@ -1059,18 +1089,18 @@ function WargaApp() {
               </Pressable>
             </View>
             <ScrollView>
-              {KELURAHAN_LIST.map((k) => {
-                const active = kelurahan === k;
+              {kelurahanList.map((k) => {
+                const active = kelurahan === k.name;
                 return (
                   <Pressable
-                    key={k}
+                    key={k.id}
                     onPress={() => {
-                      setKelurahan(k);
+                      setKelurahan(k.name);
                       setKelModalOpen(false);
                     }}
                     accessibilityRole="radio"
                     accessibilityState={{ selected: active }}
-                    accessibilityLabel={`Kelurahan ${k}`}
+                    accessibilityLabel={`Kelurahan ${k.name}`}
                     style={{
                       minHeight: 48,
                       paddingHorizontal: 14,
@@ -1081,15 +1111,22 @@ function WargaApp() {
                       backgroundColor: active ? COLORS.primarySoft : "transparent",
                     }}
                   >
-                    <Text
-                      style={{
-                        fontSize: fs(15, 3),
-                        fontWeight: active ? "800" : "500",
-                        color: active ? COLORS.navy : COLORS.text,
-                      }}
-                    >
-                      Kel. {k}
-                    </Text>
+                    <View style={{ flex: 1, paddingRight: 8 }}>
+                      <Text
+                        style={{
+                          fontSize: fs(15, 3),
+                          fontWeight: active ? "800" : "500",
+                          color: active ? COLORS.navy : COLORS.text,
+                        }}
+                      >
+                        Kel. {k.name}
+                      </Text>
+                      {k.kecamatan && k.kecamatan !== "-" ? (
+                        <Text style={{ fontSize: fs(11, 2), color: COLORS.textMuted }}>
+                          Kec. {k.kecamatan}
+                        </Text>
+                      ) : null}
+                    </View>
                     {active ? <MaterialIcons name="check" size={20} color={COLORS.primary} /> : null}
                   </Pressable>
                 );
