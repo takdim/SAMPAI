@@ -9,7 +9,8 @@ import { isDelayed, ANOMALY_TYPE_LABEL } from "@/lib/domain/rules";
 import { formatAngka, formatPersen, formatWita, persen } from "@/lib/domain/format";
 import { normalizePackageCode } from "@/lib/domain/codes";
 import { blurPoint } from "@/lib/domain/location";
-import { KECAMATAN, KELURAHAN, KOTA_CENTER, kecamatanOf, kelurahanByName } from "@/lib/seed/kelurahan";
+import { KOTA_CENTER } from "@/lib/seed/kelurahan";
+import { useKelurahanOptions } from "@/lib/use-kelurahan";
 import { PageHeader } from "@/components/dinsos/PageHeader";
 import { PackageTrailDialog } from "@/components/dinsos/PackageTrailDialog";
 import { Badge } from "@/components/ui/Badge";
@@ -32,9 +33,19 @@ const HEALTH: Record<KelurahanHealth, { label: string; tone: "danger" | "warning
 
 export default function RingkasanPage() {
   const { snapshot, anomalies, now, mode } = useAppData();
+  const { kelurahanList, kecamatanList, byName: kelByName } = useKelurahanOptions(mode);
   const logs = snapshot.logs;
+  const kecOf = useMemo(() => {
+    const map = new Map(kelurahanList.map((k) => [k.name.toLowerCase(), k.kecamatan]));
+    for (const p of snapshot.packages) {
+      if (p.kelurahan && p.kecamatan && !map.has(p.kelurahan.toLowerCase())) {
+        map.set(p.kelurahan.toLowerCase(), p.kecamatan);
+      }
+    }
+    return (name: string) => map.get(name.toLowerCase()) ?? "-";
+  }, [kelurahanList, snapshot.packages]);
   const kpi = useMemo(() => computeKpis(snapshot.packages, anomalies, now), [snapshot.packages, anomalies, now]);
-  const rows = useMemo(() => perKelurahan(snapshot.packages, anomalies, kecamatanOf, now), [snapshot.packages, anomalies, now]);
+  const rows = useMemo(() => perKelurahan(snapshot.packages, anomalies, kecOf, now), [snapshot.packages, anomalies, kecOf, now]);
   const openAnomalies = anomalies.filter((a) => a.status !== "RESOLVED");
   const focus = openAnomalies[0];
 
@@ -94,10 +105,10 @@ export default function RingkasanPage() {
     const cls: MapCluster[] = openAnomalies
       .filter((a) => a.type === "GPS_CLUSTER" && a.center && (!kel || a.kelurahan === kel))
       .map((a) => ({ id: a.id, lat: a.center!.lat, lng: a.center!.lng, count: a.affected_package_ids.length, label: `Kel. ${a.kelurahan}: ${a.affected_package_ids.length} paket di 1 titik GPS` }));
-    const k = kel ? kelurahanByName(kel) : null;
+    const k = kel ? kelByName(kel) : null;
     return { points: pts, clusters: cls, mapCenter: k ? k.office : KOTA_CENTER };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [snapshot.packages, logs, anomalies, kel, kec, now]);
+  }, [snapshot.packages, logs, anomalies, kel, kec, now, kelByName]);
 
   return (
     <div>
@@ -239,7 +250,7 @@ export default function RingkasanPage() {
             {(p) => (
               <Select {...p} value={kec} onChange={(e) => { setKec(e.target.value); setKel(""); }}>
                 <option value="">Semua kecamatan</option>
-                {KECAMATAN.map((k) => <option key={k}>{k}</option>)}
+                {kecamatanList.map((k) => <option key={k}>{k}</option>)}
               </Select>
             )}
           </Field>
@@ -247,7 +258,7 @@ export default function RingkasanPage() {
             {(p) => (
               <Select {...p} value={kel} onChange={(e) => setKel(e.target.value)}>
                 <option value="">Semua kelurahan</option>
-                {KELURAHAN.filter((k) => !kec || k.kecamatan === kec).map((k) => <option key={k.id} value={k.name}>{k.name}</option>)}
+                {kelurahanList.filter((k) => !kec || k.kecamatan === kec).map((k) => <option key={k.id} value={k.name}>{k.name}</option>)}
               </Select>
             )}
           </Field>

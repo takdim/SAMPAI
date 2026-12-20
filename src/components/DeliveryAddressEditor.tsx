@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppData } from "@/lib/app-context";
 import { api } from "@/lib/data/api-client";
 import { KELURAHAN, kelurahanByName } from "@/lib/seed/kelurahan";
+import { toKelurahanObj, useKelurahanOptions, type KelurahanOption } from "@/lib/use-kelurahan";
 import { locationWarnings, navigationUrl, SUMBER_LABEL } from "@/lib/domain/location";
 import { STATUS_LABEL } from "@/lib/domain/status";
 import { formatAngka } from "@/lib/domain/format";
@@ -17,8 +18,16 @@ import { EmptyState } from "@/components/ui/States";
 
 const PAGE = 25;
 
-export function DeliveryAddressEditor({ stacked = false }: { stacked?: boolean } = {}) {
+export function DeliveryAddressEditor({
+  stacked = false,
+  kelurahanOptions,
+}: {
+  stacked?: boolean;
+  kelurahanOptions?: KelurahanOption[];
+} = {}) {
   const { user, mode, snapshot, locById, saveLocation, logAccess } = useAppData();
+  const { kelurahanList: fetchedKelList } = useKelurahanOptions(mode);
+  const kelOptions = kelurahanOptions ?? fetchedKelList;
   const isKelurahan = user?.role === "petugas_kelurahan";
   const fixedKel = isKelurahan ? user?.kelurahan ?? "" : "";
 
@@ -83,7 +92,12 @@ export function DeliveryAddressEditor({ stacked = false }: { stacked?: boolean }
     return locById.has(pkgId);
   };
 
-  const kelObj = selected ? (kelurahanByName(selected.kelurahan) ?? KELURAHAN[0]) : KELURAHAN[0];
+  const kelObj = useMemo(() => {
+    if (!selected) return KELURAHAN[0];
+    const match = kelOptions.find((k) => k.name.toLowerCase() === selected.kelurahan.toLowerCase());
+    if (match) return toKelurahanObj(match);
+    return kelurahanByName(selected.kelurahan) ?? KELURAHAN[0];
+  }, [selected, kelOptions]);
 
   const baseList = useMemo(() => {
     return snapshot.packages.filter((p) => !fixedKel || p.kelurahan === fixedKel);
@@ -311,7 +325,7 @@ export function DeliveryAddressEditor({ stacked = false }: { stacked?: boolean }
                   }}
                 >
                   <option value="">Semua kelurahan</option>
-                  {KELURAHAN.map((k) => (
+                  {kelOptions.map((k) => (
                     <option key={k.id} value={k.name}>
                       {k.name}
                     </option>

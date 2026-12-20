@@ -11,6 +11,7 @@ import type { AccessAction, AccessLog, AnomalyRecord, AppUser, Dispute, DisputeM
 import { buildLocation, checkDeliveryDistance, RADIUS_ANTAR_M, sanitizeDeliveryRadiusM, sanitizeLocationInput, verifyByProof, type LocationInput } from "../domain/location";
 import { newId } from "../domain/codes";
 import { kelurahanByName, KELURAHAN } from "../seed/kelurahan";
+import { findDemoOrSeedKelurahan } from "../use-kelurahan";
 import { buildPackagesFromPerlinsos, getMockPerlinsosList } from "../domain/perlinsos";
 import type { PhotoStats } from "../offline/queue";
 import { checkPhotoRemote, photoCheckByRules } from "./photo-check-client";
@@ -283,8 +284,8 @@ export class LocalDemoSource implements DataSource {
   }
 
   async addRecipient(req: RecipientRequest, user: AppUser) {
-    const kel = kelurahanByName(req.kelurahan);
-    if (!kel) return { ok: false as const, reason: "Kelurahan tidak dikenal." };
+    const kel = kelurahanByName(req.kelurahan) ?? findDemoOrSeedKelurahan(req.kelurahan);
+    if (!kel) return { ok: false as const, reason: "Kelurahan tidak dikenal. Tambahkan dulu di bagian Tambah kelurahan." };
     const lokasi = sanitizeLocationInput(req.lokasi, kel);
     if (!lokasi.ok) return { ok: false as const, reason: lokasi.reason };
     const kode4 = Math.floor(Math.random() * 10_000).toString().padStart(4, "0");

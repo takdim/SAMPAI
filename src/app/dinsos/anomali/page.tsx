@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useAppData } from "@/lib/app-context";
 import { ANOMALY_TYPE_LABEL, isDelayed } from "@/lib/domain/rules";
 import { formatKoordinat, formatTanggal, formatWaktuLengkap, formatWita } from "@/lib/domain/format";
-import { KELURAHAN } from "@/lib/seed/kelurahan";
+import { useKelurahanOptions } from "@/lib/use-kelurahan";
 import type { Anomaly, AnomalyAction, AnomalyStatus, AnomalyType } from "@/lib/domain/types";
 import { PageHeader } from "@/components/dinsos/PageHeader";
 import { PackageTrailDialog } from "@/components/dinsos/PackageTrailDialog";
@@ -42,7 +42,8 @@ export default function AnomaliPage() {
 }
 
 function Anomali() {
-  const { anomalies } = useAppData();
+  const { anomalies, mode } = useAppData();
+  const { kelurahanList } = useKelurahanOptions(mode);
   const params = useSearchParams();
   const router = useRouter();
   const [showResolved, setShowResolved] = useState(false);
@@ -65,7 +66,7 @@ function Anomali() {
           {(p) => (
             <Select {...p} value={kel} onChange={(e) => setKel(e.target.value)}>
               <option value="">Semua kelurahan</option>
-              {KELURAHAN.map((k) => <option key={k.id} value={k.name}>{k.name}</option>)}
+              {kelurahanList.map((k) => <option key={k.id} value={k.name}>{k.name}</option>)}
             </Select>
           )}
         </Field>

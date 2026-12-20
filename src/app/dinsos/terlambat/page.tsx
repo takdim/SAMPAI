@@ -7,7 +7,7 @@ import { delayMs, isDelayed, stageAgeMs } from "@/lib/domain/rules";
 import { formatAngka, formatDurasi } from "@/lib/domain/format";
 import { STATUS_LABEL } from "@/lib/domain/status";
 import type { PackageStatus } from "@/lib/domain/types";
-import { KELURAHAN } from "@/lib/seed/kelurahan";
+import { useKelurahanOptions } from "@/lib/use-kelurahan";
 import { PageHeader } from "@/components/dinsos/PageHeader";
 import { PackageTrailDialog } from "@/components/dinsos/PackageTrailDialog";
 import { Badge, PackageCode, PriorityBadge } from "@/components/ui/Badge";
@@ -18,7 +18,8 @@ import { EmptyState } from "@/components/ui/States";
 const STAGES: PackageStatus[] = ["KELUAR_GUDANG", "DI_KELURAHAN", "DALAM_PENGANTARAN", "DIJADWALKAN_ULANG"];
 
 export default function TerlambatPage() {
-  const { snapshot, now } = useAppData();
+  const { snapshot, now, mode } = useAppData();
+  const { kelurahanList } = useKelurahanOptions(mode);
   const [kel, setKel] = useState("");
   const [stage, setStage] = useState<"" | PackageStatus>("");
   const [min, setMin] = useState<"24" | "48">("24");
@@ -60,7 +61,7 @@ export default function TerlambatPage() {
           {(p) => (
             <Select {...p} value={kel} onChange={(e) => setKel(e.target.value)}>
               <option value="">Semua kelurahan</option>
-              {KELURAHAN.map((k) => <option key={k.id} value={k.name}>{k.name}</option>)}
+              {kelurahanList.map((k) => <option key={k.id} value={k.name}>{k.name}</option>)}
             </Select>
           )}
         </Field>

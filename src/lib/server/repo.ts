@@ -7,11 +7,11 @@ import { actionPhoto, buildFromAction, clampActionTime, type PackageAction, type
 import { applyPhotoCheck, buildDispute, buildRecipient, toPublicStatus } from "../domain/mutations";
 import { lookupKeyHash } from "../domain/hash";
 import { newId, normalizePackageCode, normalizeTicketCode } from "../domain/codes";
-import { kelurahanByName, KELURAHAN } from "../seed/kelurahan";
+import { kelurahanByName, KELURAHAN, KOTA_CENTER } from "../seed/kelurahan";
 import { buildPackagesFromPerlinsos, getMockPerlinsosList } from "../domain/perlinsos";
 import { buildLocation, canSeeLocation, checkDeliveryDistance, RADIUS_ANTAR_M, sanitizeDeliveryRadiusM, sanitizeLocationInput, verifyByProof, type LocationInput } from "../domain/location";
 import type {
-  AccessAction, AccessLog, AnomalyRecord, AppUser, Dispute, DisputeMessage, HandoverLog, Package, PublicStatus, RecipientLocation, Role,
+  AccessAction, AccessLog, AnomalyRecord, AppUser, Dispute, DisputeMessage, HandoverLog, Kelurahan, Package, PublicStatus, RecipientLocation, Role,
 } from "../domain/types";
 import type { Snapshot, NewDisputeRequest, FollowUpDisputeRequest } from "../data/source";
 
@@ -398,8 +398,8 @@ export async function saveRecipientLocation(user: AppUser, packageId: string, ra
 }
 
 export async function createRecipient(user: AppUser, req: RecipientRequest) {
-  const kel = kelurahanByName(req.kelurahan);
-  if (!kel) return { ok: false as const, reason: "Kelurahan tidak dikenal." };
+  const kel = await findKelurahanRecord(req.kelurahan);
+  if (!kel) return { ok: false as const, reason: "Kelurahan tidak dikenal. Tambahkan dulu di bagian Tambah kelurahan." };
   const lokasi = sanitizeLocationInput(req.lokasi, kel);
   if (!lokasi.ok) return { ok: false as const, reason: lokasi.reason };
   const kode4 = Math.floor(Math.random() * 10_000).toString().padStart(4, "0");
@@ -474,7 +474,13 @@ export async function getPhoto(kind: "proof" | "dispute", id: string): Promise<s
 
 /* ---------------- Daftar kelurahan (dinamis dari MySQL) ---------------- */
 
-export type KelurahanItem = { id: string; name: string; kecamatan: string };
+export type KelurahanItem = {
+  id: string;
+  name: string;
+  kecamatan: string;
+  office_lat?: number | null;
+  office_lng?: number | null;
+};
 
 let kelurahanTableReady = false;
 async function ensureKelurahanTable() {
@@ -509,12 +515,14 @@ function slugKelurahan(name: string): string {
 export async function listKelurahan(): Promise<KelurahanItem[]> {
   await ensureKelurahanTable();
   const [masterRows] = await db().query<Row[]>(
-    "SELECT id, name, kecamatan FROM kelurahan ORDER BY sort_order ASC, name ASC",
+    "SELECT id, name, kecamatan, office_lat, office_lng FROM kelurahan ORDER BY sort_order ASC, name ASC",
   );
   const items: KelurahanItem[] = masterRows.map((r) => ({
     id: String(r.id),
     name: String(r.name),
     kecamatan: String(r.kecamatan || "-"),
+    office_lat: num(r.office_lat),
+    office_lng: num(r.office_lng),
   }));
   const seen = new Set(items.map((x) => x.name.toLowerCase()));
 
@@ -530,9 +538,81 @@ export async function listKelurahan(): Promise<KelurahanItem[]> {
       id: slugKelurahan(name),
       name,
       kecamatan: String(r.kecamatan || "-"),
+      office_lat: null,
+      office_lng: null,
     });
   }
   return items;
+}
+
+export async function findKelurahanRecord(name: string): Promise<Kelurahan | null> {
+  const target = name.trim().toLowerCase();
+  if (!target) return null;
+  const list = await listKelurahan();
+  const found = list.find((k) => k.name.trim().toLowerCase() === target);
+  if (!found) {
+    const seed = kelurahanByName(name.trim());
+    return seed ?? null;
+  }
+  const seed = kelurahanByName(found.name);
+  const office =
+    typeof found.office_lat === "number" && Number.isFinite(found.office_lat) &&
+    typeof found.office_lng === "number" && Number.isFinite(found.office_lng)
+      ? { lat: found.office_lat, lng: found.office_lng }
+      : seed?.office ?? KOTA_CENTER;
+  return {
+    id: found.id,
+    name: found.name,
+    kecamatan: found.kecamatan,
+    office,
+    posko: seed?.posko ?? [office],
+  };
+}
+
+export async function addKelurahan(input: {
+  name: string;
+  kecamatan: string;
+  office_lat?: number | null;
+  office_lng?: number | null;
+}): Promise<{ ok: true; kelurahan: KelurahanItem } | { ok: false; reason: string; status: number }> {
+  const name = input.name.replace(/\s+/g, " ").trim().slice(0, 64);
+  const kecamatan = input.kecamatan.replace(/\s+/g, " ").trim().slice(0, 64);
+  if (name.length < 2) return { ok: false, reason: "Nama kelurahan minimal 2 karakter.", status: 400 };
+  if (kecamatan.length < 2) return { ok: false, reason: "Nama kecamatan minimal 2 karakter.", status: 400 };
+
+  const hasLat = input.office_lat !== null && input.office_lat !== undefined && String(input.office_lat).trim() !== "";
+  const hasLng = input.office_lng !== null && input.office_lng !== undefined && String(input.office_lng).trim() !== "";
+  if (hasLat !== hasLng) {
+    return { ok: false, reason: "Isi kedua koordinat (lintang dan bujur) atau kosongkan keduanya.", status: 400 };
+  }
+  const lat = hasLat ? Number(input.office_lat) : null;
+  const lng = hasLng ? Number(input.office_lng) : null;
+  if (hasLat && (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat!) > 90 || Math.abs(lng!) > 180)) {
+    return { ok: false, reason: "Koordinat tidak valid (lintang -90..90, bujur -180..180).", status: 400 };
+  }
+
+  await ensureKelurahanTable();
+  const [dup] = await db().query<Row[]>("SELECT name FROM kelurahan WHERE LOWER(name) = LOWER(?) LIMIT 1", [name]);
+  if (dup[0]) {
+    return { ok: false, reason: `Kelurahan "${String(dup[0].name)}" sudah terdaftar.`, status: 409 };
+  }
+
+  const baseId = slugKelurahan(name);
+  let id = baseId;
+  const [idRows] = await db().query<Row[]>("SELECT id FROM kelurahan WHERE id = ? LIMIT 1", [id]);
+  if (idRows[0]) id = `${baseId}-${Date.now().toString(36).slice(-4)}`;
+
+  const [maxRow] = await db().query<Row[]>("SELECT COALESCE(MAX(sort_order), 10) AS m FROM kelurahan");
+  const sortOrder = Number(maxRow[0]?.m ?? 10) + 1;
+
+  await db().query(
+    "INSERT INTO kelurahan (id, name, kecamatan, office_lat, office_lng, sort_order) VALUES (?, ?, ?, ?, ?, ?)",
+    [id, name, kecamatan, lat, lng, sortOrder],
+  );
+  return {
+    ok: true,
+    kelurahan: { id, name, kecamatan, office_lat: lat, office_lng: lng },
+  };
 }
 
 export async function isValidKelurahan(name: string): Promise<boolean> {
