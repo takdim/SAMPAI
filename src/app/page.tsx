@@ -1,500 +1,335 @@
 import Link from "next/link";
-import { Logo } from "@/components/Logo";
-import { SimBadge } from "@/components/ui/Badge";
+import { CustodyTrail, type TrailStep } from "@/components/CustodyTrail";
+import { Badge, PackageCode, SimBadge } from "@/components/ui/Badge";
 import { Icon, type IconName } from "@/components/ui/Icon";
 
-const SAMPLE_TRAIL: {
-  step: string;
-  stage: string;
-  detail: string;
-  time: string;
-  state: "done" | "active";
-}[] = [
-  {
-    step: "01",
-    stage: "Gudang Panaikang",
-    detail: "Label QR dicetak dan dipindai keluar menuju kelurahan.",
-    time: "08.15 WITA",
-    state: "done",
-  },
-  {
-    step: "02",
-    stage: "Kantor Kel. Bulo Gading",
-    detail: "Paket diterima petugas kelurahan dan titik rumah dilengkapi.",
-    time: "10.02 WITA",
-    state: "done",
-  },
-  {
-    step: "03",
-    stage: "Agen Perlinsos",
-    detail: "Diantar ke alamat penerima dengan pengecekan radius 50 m.",
-    time: "13.40 WITA",
-    state: "done",
-  },
-  {
-    step: "04",
-    stage: "Tangan Warga · S*** (RT 03)",
-    detail: "Foto bukti terima tercatat tanpa menampilkan NIK.",
-    time: "14.12 WITA",
-    state: "active",
-  },
-];
-
-const FLOW_STAGES: {
-  num: string;
-  icon: IconName;
-  title: string;
-  desc: string;
-}[] = [
-  {
-    num: "01",
-    icon: "warehouse",
-    title: "Gudang",
-    desc: "Cetak stiker QR berisi kode paket acak tanpa NIK, lalu pindai saat barang naik kendaraan.",
-  },
-  {
-    num: "02",
-    icon: "apartment",
-    title: "Kelurahan",
-    desc: "Pindai paket yang tiba di kantor kelurahan dan lengkapi patokan serta pin lokasi rumah.",
-  },
-  {
-    num: "03",
-    icon: "local_shipping",
-    title: "Agen Perlinsos",
-    desc: "Prioritas lansia dan disabilitas otomatis berada di atas; serah terima wajib dalam radius 50 m.",
-  },
-  {
-    num: "04",
-    icon: "task_alt",
-    title: "Warga & Dinsos",
-    desc: "Warga memantau posisi atau mengajukan sanggah; Dinsos menindaklanjuti keterlambatan dan kejanggalan.",
-  },
-];
-
-const ROLES: {
+const ENTRIES: {
   href: string;
   icon: IconName;
-  label: string;
+  iconClass: string;
   title: string;
-  desc: string;
-  points: string[];
-  cta: string;
+  hint: string;
 }[] = [
   {
     href: "/warga",
     icon: "search",
-    label: "Masyarakat",
+    iconClass: "bg-[#EDF3FF] text-primary",
     title: "Cek Status Warga",
-    desc: "Dirancang ringan dan ramah lansia untuk memastikan bantuan benar-benar tiba.",
-    points: [
-      "Lacak memakai kode paket, QR, atau 4 angka kunci",
-      "Mode Sederhana: huruf lebih besar dan pembaca suara",
-      "Tanya asisten dan kirim laporan sanggah penyaluran",
-    ],
-    cta: "Buka halaman warga",
+    hint: "Kode QR, 4 angka, sanggah",
   },
   {
     href: "/petugas",
     icon: "qr_code_scanner",
-    label: "Lapangan",
+    iconClass: "bg-warning-soft text-on-warning-soft",
     title: "Aplikasi Petugas",
-    desc: "Satu alur kerja untuk Petugas Gudang, Kelurahan, dan Agen Perlinsos.",
-    points: [
-      "Scan QR serah terima dan daftar paket per kelurahan",
-      "Rute antar berurutan dengan navigasi dan GPS langsung",
-      "Antrean offline otomatis saat sinyal seluler putus",
-    ],
-    cta: "Buka aplikasi petugas",
+    hint: "Scan QR, rute GPS, offline",
   },
   {
     href: "/dinsos",
     icon: "dashboard",
-    label: "Pengawasan",
+    iconClass: "bg-success-soft text-on-success-soft",
     title: "Dashboard Dinsos",
-    desc: "Pantau penyaluran lintas kelurahan secara terpusat dari satu layar.",
-    points: [
-      "Peta titik serah terima dan daftar paket lewat 24 jam",
-      "Deteksi kejanggalan otomatis serta Analisis Gemini",
-      "Tambah kelurahan, penerima manual, dan tanggapi sanggah",
-    ],
-    cta: "Buka dashboard Dinsos",
+    hint: "Peta realisasi & audit",
   },
 ];
 
-const SAFEGUARDS: {
+const PODIUM_STAGES: {
+  step: string;
+  label: string;
+  tag: string;
+  value: string;
+  barClass: string;
+  textClass: string;
+  heightClass: string;
   icon: IconName;
-  title: string;
-  desc: string;
+  highlight?: boolean;
 }[] = [
   {
-    icon: "lock",
-    title: "Tanpa kolom NIK di tabel paket",
-    desc: "Nama penerima disamarkan, koordinat rumah dipisah di tabel khusus, dan foto wajah tidak pernah disimpan.",
+    step: "01",
+    label: "Gudang",
+    tag: "QR",
+    value: "Acak",
+    barClass: "bg-warning",
+    textClass: "text-on-warning",
+    heightClass: "h-[96px]",
+    icon: "warehouse",
   },
   {
-    icon: "database",
-    title: "Jejak audit tahan ubah",
-    desc: "Riwayat serah terima dan log akses data dijaga trigger MySQL sehingga tidak dapat diubah atau dihapus.",
+    step: "02",
+    label: "Kelurahan",
+    tag: "ALAMAT",
+    value: "Pin",
+    barClass: "bg-primary",
+    textClass: "text-on-primary",
+    heightClass: "h-[118px]",
+    icon: "apartment",
   },
   {
-    icon: "policy",
-    title: "Deteksi pola janggal terukur",
-    desc: "Menandai klaster GPS 5 paket dalam 15 m, titik serah terima di atas 1 km dari rumah, dan penyelesaian terlalu cepat.",
-  },
-  {
-    icon: "cloud_off",
-    title: "Tetap berjalan saat sinyal putus",
-    desc: "Catatan lapangan disimpan sementara di perangkat lalu dikirim otomatis begitu koneksi stabil kembali.",
+    step: "03",
+    label: "Agen Antar",
+    tag: "RADIUS",
+    value: "50 m",
+    barClass: "bg-success",
+    textClass: "text-on-primary",
+    heightClass: "h-[140px]",
+    icon: "local_shipping",
+    highlight: true,
   },
 ];
 
-const SYSTEM_SPECS: { value: string; label: string; note: string }[] = [
-  { value: "2.000", label: "Paket simulasi", note: "Tersedia pada Mode Demo lokal" },
-  { value: "50 m", label: "Radius GPS", note: "Batas bawaan saat serah terima" },
-  { value: "24 jam", label: "Ambang lambat", note: "Peringatan per tahap penyaluran" },
-  { value: "0", label: "Kolom NIK", note: "Pada tabel paket dan stiker QR" },
+const SAFEGUARD_CHIPS: { icon: IconName; label: string; cls: string }[] = [
+  { icon: "lock", label: "Tanpa kolom NIK", cls: "bg-[#EDF3FF] text-navy" },
+  { icon: "database", label: "Audit tahan ubah", cls: "bg-success-soft text-on-success-soft" },
+  { icon: "cloud_off", label: "Jalan saat offline", cls: "bg-warning-soft text-on-warning-soft" },
+];
+
+const SAMPLE_STEPS: TrailStep[] = [
+  {
+    key: "gudang",
+    title: "Gudang Panaikang",
+    icon: "warehouse",
+    time: Date.parse("2026-12-20T08:15:00+08:00"),
+    tone: "done",
+  },
+  {
+    key: "kelurahan",
+    title: "Kantor Kel. Bulo Gading",
+    icon: "apartment",
+    time: Date.parse("2026-12-20T10:02:00+08:00"),
+    tone: "done",
+  },
+  {
+    key: "agen",
+    title: "Agen Perlinsos · radius 50 m",
+    icon: "local_shipping",
+    time: Date.parse("2026-12-20T13:40:00+08:00"),
+    tone: "done",
+  },
+  {
+    key: "warga",
+    title: "Diterima Warga · S*** (RT 03)",
+    icon: "check_circle",
+    time: Date.parse("2026-12-20T14:12:00+08:00"),
+    tone: "current",
+  },
 ];
 
 export default function LandingPage() {
   return (
-    <div className="min-h-dvh bg-background text-on-background">
-      {/* Header navigasi tunggal dan bersih */}
-      <header className="on-navy sticky top-0 z-40 border-b border-white/10 bg-navy text-on-navy">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <Link href="/" className="shrink-0 rounded-md" aria-label="Beranda SAMPAI">
-            <Logo sub="Kota Makassar" />
-          </Link>
-
-          <nav aria-label="Navigasi utama" className="hidden items-center gap-6 md:flex">
-            <a href="#alur" className="text-label-lg text-on-navy-muted transition-colors duration-100 hover:text-on-navy">
-              Alur kerja
-            </a>
-            <a href="#peran" className="text-label-lg text-on-navy-muted transition-colors duration-100 hover:text-on-navy">
-              Antarmuka
-            </a>
-            <a href="#privasi" className="text-label-lg text-on-navy-muted transition-colors duration-100 hover:text-on-navy">
-              Privasi &amp; audit
-            </a>
-          </nav>
-
-          <div className="flex items-center gap-2.5">
+    <div className="flex min-h-dvh flex-col bg-background text-on-background">
+      {/* Hero Navy melengkung selaras PetugasShell & WargaShell */}
+      <header className="on-navy mobile-hero rounded-b-[32px] lg:rounded-b-[40px]">
+        <div className="relative z-10 mx-auto max-w-5xl px-4 pb-[72px] pt-4 sm:px-6 lg:pb-[84px] lg:pt-5">
+          <div className="flex items-center justify-between gap-3">
             <Link
-              href="/akses"
-              className="hidden min-h-11 items-center rounded-md border border-white/25 px-3.5 text-label-lg text-on-navy transition-colors duration-100 hover:bg-navy-muted sm:inline-flex"
+              href="/"
+              aria-label="Beranda SAMPAI Kota Makassar"
+              className="mobile-glass-pill min-h-11 shrink-0 !py-1.5 !pl-1.5 !pr-3.5 transition-colors hover:bg-white/20"
             >
-              Akses cepat
+              <span
+                aria-hidden="true"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[11px] bg-primary text-on-primary"
+              >
+                <Icon name="shield" size={18} />
+              </span>
+              <span className="font-display text-[0.9375rem] font-extrabold tracking-tight text-on-navy">
+                SAMPAI
+              </span>
+              <span className="hidden text-[0.8125rem] font-medium text-on-navy-muted sm:inline">
+                · Makassar
+              </span>
             </Link>
-            <Link
-              href="/warga"
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-primary px-4 text-label-lg text-on-primary transition-colors duration-100 hover:bg-primary-strong"
-            >
-              <span>Cek status</span>
-              <Icon name="chevron_right" size={16} />
-            </Link>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <Link
+                href="/akses"
+                className="mobile-glass-pill hidden min-h-11 text-[0.8125rem] font-bold text-on-navy transition-colors hover:bg-white/20 sm:inline-flex"
+              >
+                Akses cepat
+              </Link>
+              <Link
+                href="/warga"
+                className="inline-flex min-h-11 items-center gap-1 rounded-full bg-primary px-4 text-[0.8125rem] font-bold text-on-primary transition-colors hover:bg-primary-strong"
+              >
+                <span>Cek status</span>
+                <Icon name="chevron_right" size={16} />
+              </Link>
+            </div>
+          </div>
+
+          <div className="mx-auto mt-8 flex max-w-2xl flex-col items-center text-center sm:mt-10 lg:mt-12">
+            <h1 className="font-display text-[1.9375rem] font-extrabold leading-[1.12] tracking-[-0.025em] text-on-navy sm:text-[2.5rem] lg:text-[2.875rem]">
+              Bansos tercatat dari gudang sampai pintu warga.
+            </h1>
+            <p className="mt-3 max-w-lg text-body-lg leading-relaxed text-on-navy-muted">
+              QR acak tanpa NIK, dipindai di tiap serah terima lengkap dengan waktu WITA dan titik GPS.
+            </p>
+            <div className="mt-6 flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:items-center sm:gap-3">
+              <Link
+                href="/warga"
+                className="mobile-floating-shadow inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-primary px-6 text-label-lg font-bold text-on-primary transition-colors hover:bg-primary-strong"
+              >
+                <Icon name="search" size={19} />
+                Cek status paket
+              </Link>
+              <Link
+                href="/petugas"
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-white/25 bg-white/14 px-6 text-label-lg font-bold text-on-navy transition-colors hover:bg-white/22"
+              >
+                <Icon name="qr_code_scanner" size={19} />
+                Masuk petugas
+              </Link>
+            </div>
           </div>
         </div>
       </header>
 
-      <main id="konten">
-        {/* Hero datar berkontras tinggi dengan motif identitas jejak serah terima */}
-        <section aria-labelledby="hero-judul" className="on-navy border-b border-navy-muted bg-navy text-on-navy">
-          <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12 lg:py-20">
-            <div className="flex flex-col items-start gap-6">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-navy-muted px-3 py-1 text-label-sm text-on-navy">
-                  <span aria-hidden="true" className="h-2 w-2 rounded-full bg-warning" />
-                  Prototipe Makassar Hackathon 2026
-                </span>
-                <SimBadge className="!border-white/30 !bg-transparent !text-on-navy-muted" />
-              </div>
+      <main id="konten" className="mx-auto w-full max-w-5xl flex-1 px-4 pb-8 sm:px-6">
+        {/* Kartu melayang: 3 pintu antarmuka utama */}
+        <section
+          aria-label="Pilih antarmuka SAMPAI"
+          className="mobile-card-shadow relative z-10 -mt-12 rounded-[28px] border border-border bg-surface p-4 sm:p-5 lg:-mt-14"
+        >
+          <div className="mb-3 flex items-center justify-between gap-2 px-1">
+            <h2 className="font-display text-[1rem] font-extrabold text-navy">
+              Pilih Antarmuka
+            </h2>
+            <Link href="/akses" className="text-label-sm font-bold text-primary hover:underline">
+              Mode Demo / MySQL &gt;
+            </Link>
+          </div>
 
-              <h1
-                id="hero-judul"
-                className="font-display text-[2rem] font-bold leading-[1.15] tracking-[-0.025em] text-on-navy sm:text-[2.625rem] lg:text-[3rem]"
+          <div className="grid gap-2.5 md:grid-cols-3">
+            {ENTRIES.map((e) => (
+              <Link
+                key={e.href}
+                href={e.href}
+                className="group flex items-center gap-3 rounded-[20px] border border-border bg-background p-3.5 transition-colors duration-100 hover:border-primary hover:bg-surface"
               >
-                Bansos barang tercatat dari gudang sampai ke tangan warga.
-              </h1>
-
-              <p className="max-w-xl text-body-lg leading-relaxed text-on-navy-muted">
-                Perlinsos menentukan siapa yang berhak. <strong className="font-semibold text-on-navy">SAMPAI</strong> memastikan
-                bantuannya tiba. Setiap paket membawa kode QR acak tanpa NIK, dipindai di tiap titik perpindahan, dan
-                direkam lengkap dengan waktu WITA serta lokasi GPS.
-              </p>
-
-              <div className="flex w-full flex-col gap-3 pt-1 sm:w-auto sm:flex-row">
-                <Link
-                  href="/warga"
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-primary px-5 text-label-lg text-on-primary transition-colors duration-100 hover:bg-primary-strong"
+                <span
+                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] ${e.iconClass}`}
                 >
-                  <Icon name="search" size={20} />
-                  Cek status paket warga
-                </Link>
-                <Link
-                  href="/akses"
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md border border-white/30 bg-transparent px-5 text-label-lg text-on-navy transition-colors duration-100 hover:bg-navy-muted"
-                >
-                  <Icon name="qr_code_scanner" size={20} />
-                  Masuk petugas &amp; Dinsos
-                </Link>
-              </div>
+                  <Icon name={e.icon} size={22} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-title-md font-extrabold text-navy">
+                    {e.title}
+                  </span>
+                  <span className="block truncate text-label-sm font-normal text-muted">
+                    {e.hint}
+                  </span>
+                </span>
+                <Icon
+                  name="chevron_right"
+                  size={20}
+                  className="shrink-0 text-muted transition-colors group-hover:text-primary"
+                />
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        {/* Satu blok visual: podium alur + contoh CustodyTrail asli */}
+        <section
+          aria-label="Alur penyaluran dan contoh jejak paket"
+          className="mt-5 grid gap-5 lg:grid-cols-[1.05fr_0.95fr] lg:items-stretch"
+        >
+          <div className="mobile-card-shadow flex flex-col justify-between gap-4 rounded-[28px] border border-border bg-surface p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2 px-1">
+              <h2 className="font-display text-[1.125rem] font-extrabold text-navy">
+                Alur 3 Tahap
+              </h2>
+              <Link
+                href="/warga/privasi"
+                className="text-label-sm font-bold text-primary hover:underline"
+              >
+                Privasi &gt;
+              </Link>
             </div>
 
-            {/* Motif identitas DESIGN.md: jejak serah terima berantai (contoh alur simulasi) */}
-            <aside
-              aria-label="Contoh jejak serah terima satu paket"
-              className="rounded-xl border border-border bg-surface p-5 text-on-surface sm:p-6"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3.5">
-                <div>
-                  <p className="text-label-sm uppercase tracking-wider text-muted">Contoh alur · Data simulasi</p>
-                  <p className="mt-0.5 font-mono text-mono-lg text-navy">PKT-7F3K-21</p>
-                </div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-3 py-1 text-label-sm text-on-success-soft">
-                  <Icon name="check_circle" size={14} />
-                  Diterima warga
-                </span>
-              </div>
-
-              <ol className="mt-4">
-                {SAMPLE_TRAIL.map((item, idx) => {
-                  const isLast = idx === SAMPLE_TRAIL.length - 1;
-                  return (
-                    <li key={item.step} className="relative flex gap-3.5 pb-4 last:pb-0">
-                      {!isLast && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute bottom-0 left-[9px] top-5 w-px bg-border"
-                        />
-                      )}
-                      <span
-                        aria-hidden="true"
-                        className={`relative z-10 mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
-                          item.state === "active"
-                            ? "border-primary bg-primary"
-                            : "border-success bg-success-soft"
-                        }`}
-                      >
-                        <span
-                          className={`h-2 w-2 rounded-full ${
-                            item.state === "active" ? "bg-surface" : "bg-success"
-                          }`}
-                        />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                          <p className="text-title-md text-navy">{item.stage}</p>
-                          <span className="font-mono text-mono-sm text-muted">{item.time}</span>
-                        </div>
-                        <p className="mt-0.5 text-body-md text-muted">{item.detail}</p>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-label-sm text-muted">
-                <span className="inline-flex items-center gap-1.5">
-                  <Icon name="shield" size={15} className="text-primary" />
-                  QR tanpa NIK
-                </span>
-                <span className="font-mono text-mono-sm">-5,1477 · 119,4327</span>
-              </div>
-            </aside>
-          </div>
-        </section>
-
-        {/* Pita parameter sistem yang jujur dan terukur */}
-        <section aria-label="Parameter sistem dan cakupan simulasi" className="border-b border-border bg-surface">
-          <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-            <dl className="grid grid-cols-2 gap-6 lg:grid-cols-4">
-              {SYSTEM_SPECS.map((item) => (
-                <div key={item.label} className="border-l-2 border-primary-soft pl-4">
-                  <dt className="text-label-sm text-muted">{item.label}</dt>
-                  <dd className="mt-1 font-display text-[1.75rem] font-bold leading-none text-navy tabular-nums">
-                    {item.value}
-                  </dd>
-                  <p className="mt-1.5 text-body-md text-muted">{item.note}</p>
-                </div>
-              ))}
-            </dl>
-          </div>
-        </section>
-
-        {/* Alur kerja 4 tahap berantai */}
-        <section id="alur" aria-labelledby="alur-judul" className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:py-20">
-          <div className="max-w-2xl">
-            <p className="text-label-sm uppercase tracking-wider text-primary">Alur serah terima</p>
-            <h2 id="alur-judul" className="mt-2 text-display-sm text-navy">
-              Satu rantai pencatatan dari gudang sampai pintu rumah.
-            </h2>
-            <p className="mt-3 text-body-lg text-muted">
-              Setiap perpindahan status wajib melalui pemindaian sesuai peran sehingga posisi terakhir paket selalu jelas
-              dan dapat ditelusuri ulang.
-            </p>
-          </div>
-
-          <ol className="relative mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            {FLOW_STAGES.map((stage) => (
-              <li
-                key={stage.num}
-                className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-5"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-md bg-primary-soft text-primary">
+            <div className="relative flex flex-1 items-end justify-between gap-2.5 overflow-hidden rounded-[22px] bg-navy px-3 pt-6 sm:px-5">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-8 -top-14 h-[180px] w-[180px] rounded-full bg-primary opacity-20"
+              />
+              {PODIUM_STAGES.map((stage) => (
+                <div
+                  key={stage.step}
+                  className="relative z-10 flex min-w-0 flex-1 flex-col items-center gap-1.5"
+                >
+                  <span
+                    className={`flex h-11 w-11 items-center justify-center rounded-full bg-surface text-navy ${
+                      stage.highlight ? "border-2 border-warning" : ""
+                    }`}
+                  >
                     <Icon name={stage.icon} size={20} />
                   </span>
-                  <span className="font-mono text-mono-sm font-semibold text-muted">{stage.num}</span>
-                </div>
-                <h3 className="text-headline-md text-navy">{stage.title}</h3>
-                <p className="text-body-md text-muted">{stage.desc}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        {/* Tiga antarmuka nyata (tanpa kartu SaaS berlebihan) */}
-        <section id="peran" aria-labelledby="peran-judul" className="border-y border-border bg-surface">
-          <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:py-20">
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-              <div className="max-w-2xl">
-                <p className="text-label-sm uppercase tracking-wider text-primary">Tiga antarmuka</p>
-                <h2 id="peran-judul" className="mt-2 text-display-sm text-navy">
-                  Pilih peran sesuai tugas di lapangan.
-                </h2>
-              </div>
-              <Link
-                href="/akses"
-                className="inline-flex min-h-11 items-center gap-1.5 text-label-lg text-primary underline-offset-4 hover:underline"
-              >
-                Atur Mode Demo / MySQL
-                <Icon name="chevron_right" size={18} />
-              </Link>
-            </div>
-
-            <div className="mt-10 divide-y divide-border overflow-hidden rounded-xl border border-border bg-background lg:grid lg:grid-cols-3 lg:divide-x lg:divide-y-0">
-              {ROLES.map((role) => (
-                <article key={role.href} className="flex flex-col justify-between gap-6 bg-surface p-6">
-                  <div>
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-navy text-on-navy">
-                        <Icon name={role.icon} size={22} />
-                      </span>
-                      <div>
-                        <p className="text-label-sm text-muted">{role.label}</p>
-                        <h3 className="text-headline-md text-navy">{role.title}</h3>
-                      </div>
-                    </div>
-
-                    <p className="mt-4 text-body-md text-on-surface">{role.desc}</p>
-
-                    <ul className="mt-4 flex flex-col gap-2.5 text-body-md text-muted">
-                      {role.points.map((pt) => (
-                        <li key={pt} className="flex items-start gap-2">
-                          <Icon name="check" size={18} className="mt-0.5 shrink-0 text-success" />
-                          <span>{pt}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <Link
-                    href={role.href}
-                    className="inline-flex min-h-12 items-center justify-between rounded-md border border-border-strong bg-surface px-4 text-label-lg text-navy transition-colors duration-100 hover:border-primary hover:bg-primary-soft hover:text-primary-strong"
-                  >
-                    <span>{role.cta}</span>
-                    <Icon name="chevron_right" size={20} />
-                  </Link>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Privasi, audit, dan ketahanan lapangan */}
-        <section id="privasi" aria-labelledby="privasi-judul" className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:py-20">
-          <div className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-start lg:gap-14">
-            <div className="flex flex-col gap-4">
-              <p className="text-label-sm uppercase tracking-wider text-primary">Privasi &amp; pengawasan</p>
-              <h2 id="privasi-judul" className="text-display-sm text-navy">
-                Transparan di lapangan, hemat data pribadi.
-              </h2>
-              <p className="text-body-lg text-muted">
-                Sistem dirancang mengikuti prinsip pelindungan data pribadi (UU PDP). Informasi kelayakan tetap dikelola
-                oleh Perlinsos, sementara SAMPAI fokus mencatat perjalanan fisik paket hingga diterima.
-              </p>
-              <div className="pt-2">
-                <Link
-                  href="/warga/privasi"
-                  className="inline-flex min-h-11 items-center gap-1.5 text-label-lg text-primary underline-offset-4 hover:underline"
-                >
-                  Baca kebijakan privasi lengkap
-                  <Icon name="chevron_right" size={18} />
-                </Link>
-              </div>
-            </div>
-
-            <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
-              {SAFEGUARDS.map((item) => (
-                <div key={item.title} className="flex items-start gap-4 p-5">
-                  <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary-soft text-primary">
-                    <Icon name={item.icon} size={20} />
+                  <span className="max-w-full truncate text-center text-[0.75rem] font-bold text-on-navy">
+                    {stage.step} · {stage.label}
                   </span>
-                  <div>
-                    <h3 className="text-title-md text-navy">{item.title}</h3>
-                    <p className="mt-1 text-body-md text-muted">{item.desc}</p>
+                  <div
+                    className={`flex w-full flex-col items-center justify-center rounded-t-[14px] px-1 py-2 ${stage.heightClass} ${stage.barClass}`}
+                  >
+                    <span className={`text-[0.625rem] font-extrabold opacity-90 ${stage.textClass}`}>
+                      {stage.tag}
+                    </span>
+                    <span
+                      className={`mt-0.5 font-display text-[1.125rem] font-extrabold leading-none sm:text-[1.25rem] ${stage.textClass}`}
+                    >
+                      {stage.value}
+                    </span>
                   </div>
                 </div>
               ))}
             </div>
-          </div>
-        </section>
 
-        {/* Pita penutup ringkas dan fungsional */}
-        <section aria-labelledby="cta-judul" className="on-navy bg-navy text-on-navy">
-          <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-4 py-12 sm:px-6 lg:flex-row lg:items-center lg:py-14">
-            <div className="max-w-xl">
-              <h2 id="cta-judul" className="text-headline-lg text-on-navy sm:text-display-sm">
-                Uji seluruh alur di Mode Demo atau server MySQL.
-              </h2>
-              <p className="mt-2 text-body-lg text-on-navy-muted">
-                Halaman akses cepat menyediakan pilihan sumber data, tombol atur ulang data demo, dan pintasan ke ketiga
-                peran.
-              </p>
-            </div>
-            <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-              <Link
-                href="/akses"
-                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-primary px-5 text-label-lg text-on-primary transition-colors duration-100 hover:bg-primary-strong"
-              >
-                Buka akses cepat
-                <Icon name="chevron_right" size={20} />
-              </Link>
-              <Link
-                href="/warga"
-                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md border border-white/30 px-5 text-label-lg text-on-navy transition-colors duration-100 hover:bg-navy-muted"
-              >
-                Cek status warga
-              </Link>
-            </div>
+            <ul className="flex flex-wrap gap-2">
+              {SAFEGUARD_CHIPS.map((c) => (
+                <li
+                  key={c.label}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[0.75rem] font-bold ${c.cls}`}
+                >
+                  <Icon name={c.icon} size={14} />
+                  {c.label}
+                </li>
+              ))}
+            </ul>
           </div>
+
+          <aside
+            aria-label="Contoh jejak serah terima paket PKT-7F3K-21"
+            className="mobile-card-shadow flex flex-col gap-4 rounded-[28px] border border-border bg-surface p-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="rounded-full bg-[#EDF3FF] px-3 py-1">
+                  <PackageCode code="PKT-7F3K-21" size="sm" />
+                </span>
+                <SimBadge />
+              </div>
+              <Badge tone="success" icon="check_circle">
+                Diterima
+              </Badge>
+            </div>
+
+            <div className="flex flex-1 items-center border-t border-border pt-4">
+              <CustodyTrail
+                steps={SAMPLE_STEPS}
+                label="Contoh jejak serah terima paket PKT-7F3K-21"
+              />
+            </div>
+          </aside>
         </section>
       </main>
 
-      <footer className="border-t border-border bg-surface">
-        <div className="mx-auto flex max-w-6xl flex-col justify-between gap-4 px-4 py-6 text-body-md text-muted sm:flex-row sm:items-center sm:px-6">
-          <div className="flex items-center gap-3">
-            <Logo size={28} withText={false} />
-            <p>Prototipe Makassar Hackathon 2026 · Tim Rahasia Negara. Bukan layanan resmi pemerintah.</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-5">
-            <Link href="/akses" className="text-label-lg text-on-surface hover:text-primary hover:underline">
+      <footer className="mx-auto w-full max-w-5xl px-4 pb-6 pt-2 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-body-md text-muted">
+          <p>Prototipe Makassar Hackathon 2026 · Tim Rahasia Negara. Bukan layanan resmi pemerintah.</p>
+          <div className="flex items-center gap-4">
+            <Link href="/akses" className="text-label-sm font-bold text-on-surface hover:text-primary hover:underline">
               Akses cepat
             </Link>
-            <Link href="/warga" className="text-label-lg text-on-surface hover:text-primary hover:underline">
-              Cek status
-            </Link>
-            <Link href="/warga/privasi" className="text-label-lg text-on-surface hover:text-primary hover:underline">
+            <Link href="/warga/privasi" className="text-label-sm font-bold text-on-surface hover:text-primary hover:underline">
               Privasi
             </Link>
           </div>
