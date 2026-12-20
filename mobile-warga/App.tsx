@@ -22,7 +22,7 @@ import { COLORS, MONO_FONT, RADIUS, SPACING } from "./src/theme";
 
 const SERVER_KEY = "sampai-warga:server-url";
 const SIMPLE_KEY = "sampai-warga:tampilan-sederhana";
-const DEFAULT_SERVER_URL = "http://192.168.1.7:3005";
+const DEFAULT_SERVER_URL = "http://10.70.11.5:3005";
 
 const KELURAHAN_LIST = [
   "Mangasa",

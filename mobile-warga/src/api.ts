@@ -1,17 +1,34 @@
 import type { DisputeCategory, PublicStatus } from "./types";
 
-async function postJson<T>(baseUrl: string, path: string, body: unknown, timeoutMs = 12_000): Promise<T> {
+function normalizeBaseUrl(raw: string): string {
+  return raw.trim().replace(/\/+$/, "");
+}
+
+function isCanceledOrTimeout(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  return err.name === "AbortError" || /abort|cancel/i.test(err.message);
+}
+
+async function postJson<T>(baseUrl: string, path: string, body: unknown, timeoutMs = 20_000): Promise<T> {
+  const base = normalizeBaseUrl(baseUrl);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await fetch(`${baseUrl}${path}`, {
+    const res = await fetch(`${base}${path}`, {
       method: "POST",
       headers: { Accept: "application/json", "Content-Type": "application/json" },
       body: JSON.stringify(body),
       signal: ctrl.signal,
     });
     const text = await res.text();
-    const data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+    let data: Record<string, unknown> = {};
+    if (text) {
+      try {
+        data = JSON.parse(text) as Record<string, unknown>;
+      } catch {
+        throw new Error(`Respons server (${base}) tidak valid. Pastikan memakai port 3005.`);
+      }
+    }
     if (!res.ok) {
       const msg =
         (typeof data.error === "string" && data.error) ||
@@ -21,8 +38,15 @@ async function postJson<T>(baseUrl: string, path: string, body: unknown, timeout
     }
     return data as T;
   } catch (err) {
-    if (err instanceof Error && err.name === "AbortError") {
-      throw new Error("Koneksi ke server melebihi batas waktu. Periksa alamat server atau Wi-Fi.");
+    if (isCanceledOrTimeout(err)) {
+      throw new Error(
+        `Koneksi ke ${base} melebihi batas waktu atau dibatalkan. Pastikan HP & laptop satu Wi-Fi dan alamat server benar.`,
+      );
+    }
+    if (err instanceof Error && /network request failed|fetch failed|failed to fetch/i.test(err.message)) {
+      throw new Error(
+        `Tidak dapat terhubung ke server SAMPAI (${base}). Ketuk ikon server di kanan atas untuk mengecek alamat IP.`,
+      );
     }
     if (err instanceof Error) throw err;
     throw new Error("Tidak dapat terhubung ke server SAMPAI.");
@@ -32,10 +56,11 @@ async function postJson<T>(baseUrl: string, path: string, body: unknown, timeout
 }
 
 export async function testServer(baseUrl: string): Promise<{ mysql: boolean }> {
+  const base = normalizeBaseUrl(baseUrl);
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 8_000);
+  const timer = setTimeout(() => ctrl.abort(), 10_000);
   try {
-    const res = await fetch(`${baseUrl}/api/status`, {
+    const res = await fetch(`${base}/api/status`, {
       headers: { Accept: "application/json" },
       signal: ctrl.signal,
     });
@@ -45,8 +70,8 @@ export async function testServer(baseUrl: string): Promise<{ mysql: boolean }> {
     }
     return { mysql: data.mysql };
   } catch (err) {
-    if (err instanceof Error && err.name === "AbortError") {
-      throw new Error("Koneksi timeout. Pastikan HP dan laptop di jaringan yang sama.");
+    if (isCanceledOrTimeout(err)) {
+      throw new Error(`Koneksi timeout ke ${base}. Pastikan HP dan laptop di jaringan yang sama.`);
     }
     throw new Error(err instanceof Error ? err.message : "Tidak dapat terhubung ke server SAMPAI.");
   } finally {
@@ -55,7 +80,7 @@ export async function testServer(baseUrl: string): Promise<{ mysql: boolean }> {
 }
 
 export async function lookupPublicStatus(baseUrl: string, code: string): Promise<{ results: PublicStatus[] }> {
-  return postJson<{ results: PublicStatus[] }>(baseUrl, "/api/warga/status", { code: code.trim() });
+  return postJson<{ results: PublicStatus[] }>(baseUrl, "/api/warga/status", { code: code.trim() }, 20_000);
 }
 
 export async function lookupPublicStatusByDigits(
@@ -63,14 +88,14 @@ export async function lookupPublicStatusByDigits(
   last4: string,
   kelurahan: string,
 ): Promise<{ results: PublicStatus[] }> {
-  return postJson<{ results: PublicStatus[] }>(baseUrl, "/api/warga/status", { last4, kelurahan });
+  return postJson<{ results: PublicStatus[] }>(baseUrl, "/api/warga/status", { last4, kelurahan }, 20_000);
 }
 
 export async function submitPublicDispute(
   baseUrl: string,
   payload: { package_id: string; category: DisputeCategory; description: string; photo_data_url?: string | null },
 ): Promise<{ ticket: string }> {
-  return postJson<{ ticket: string }>(baseUrl, "/api/warga/sanggah", payload);
+  return postJson<{ ticket: string }>(baseUrl, "/api/warga/sanggah", payload, 25_000);
 }
 
 export type ChatTurn =
@@ -84,5 +109,5 @@ export type ChatResponse =
   | { type: "calls"; calls: { name: string; args: Record<string, string> }[]; raw?: unknown; source: "gemini" | "aturan" };
 
 export async function sendChatTurn(baseUrl: string, history: ChatTurn[]): Promise<ChatResponse> {
-  return postJson<ChatResponse>(baseUrl, "/api/ai/chat", { history }, 20_000);
+  return postJson<ChatResponse>(baseUrl, "/api/ai/chat", { history }, 45_000);
 }
