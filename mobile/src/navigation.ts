@@ -4,6 +4,7 @@ export type RootStackParamList = {
   Deliver: { packageId: string };
   Reschedule: { packageId: string };
   Address: undefined;
+  WarehousePackages: { kelurahan: string };
 };
 
 export type MainTabParamList = {

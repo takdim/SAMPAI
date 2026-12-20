@@ -181,6 +181,7 @@ export function HomeScreen() {
     color: string;
     icon: IconName;
     featured?: boolean;
+    onPress?: () => void;
   }[] = (() => {
     if (agenData) {
       return [
@@ -252,6 +253,9 @@ export function HomeScreen() {
         caption: "Menunggu",
         color: COLORS.primary,
         icon: "location-city",
+        onPress: second
+          ? () => stackNav.navigate("WarehousePackages", { kelurahan: second[0] })
+          : undefined,
       },
       {
         rankLabel: "#1",
@@ -261,6 +265,9 @@ export function HomeScreen() {
         color: COLORS.warning,
         icon: "apartment",
         featured: true,
+        onPress: first
+          ? () => stackNav.navigate("WarehousePackages", { kelurahan: first[0] })
+          : undefined,
       },
       {
         rankLabel: "#3",
@@ -269,6 +276,9 @@ export function HomeScreen() {
         caption: "Menunggu",
         color: COLORS.success,
         icon: "place",
+        onPress: third
+          ? () => stackNav.navigate("WarehousePackages", { kelurahan: third[0] })
+          : undefined,
       },
     ];
   })();
@@ -401,8 +411,8 @@ export function HomeScreen() {
                 const isWarningFill = col.color === COLORS.warning;
                 const isTop = col.value > 0 && col.value === maxVal;
                 const formattedVal = col.value.toLocaleString("id-ID");
-                return (
-                  <View key={col.title} style={styles.podiumCol}>
+                const colInner = (
+                  <>
                     <View
                       style={[
                         styles.podiumAvatar,
@@ -443,6 +453,24 @@ export function HomeScreen() {
                         {formattedVal}
                       </Text>
                     </View>
+                  </>
+                );
+                if (col.onPress) {
+                  return (
+                    <Pressable
+                      key={col.title}
+                      onPress={col.onPress}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Buka daftar paket ${col.title}`}
+                      style={({ pressed }) => [styles.podiumCol, pressed && { opacity: 0.85 }]}
+                    >
+                      {colInner}
+                    </Pressable>
+                  );
+                }
+                return (
+                  <View key={col.title} style={styles.podiumCol}>
+                    {colInner}
                   </View>
                 );
               });
@@ -703,7 +731,7 @@ export function HomeScreen() {
             <SectionTitle
               title="Menunggu Berangkat"
               count={gudangData.waitingCount}
-              subtitle="Scan QR paket saat dimuat ke kendaraan menuju kelurahan."
+              subtitle="Ketuk kelurahan untuk melihat daftar paket, menampilkan QR di layar, atau memberangkatkan."
             />
             {gudangData.kelList.length === 0 ? (
               <EmptyBox
@@ -714,21 +742,34 @@ export function HomeScreen() {
             ) : (
               <View style={{ gap: SPACING.sm }}>
                 {gudangData.kelList.map(([kel, count], idx) => (
-                  <Card key={kel} style={styles.kelCard}>
-                    <View style={styles.kelLeft}>
-                      <IconSquare
-                        icon="location-city"
-                        bg={idx === 0 ? COLORS.warningSoft : COLORS.primaryTint}
-                        color={idx === 0 ? COLORS.onWarningSoft : COLORS.primary}
-                        size={42}
-                      />
-                      <View>
-                        <Text style={styles.kelName}>Kel. {kel}</Text>
-                        <Text style={styles.kelSub}>Siap dimuat dari gudang</Text>
+                  <Pressable
+                    key={kel}
+                    onPress={() => stackNav.navigate("WarehousePackages", { kelurahan: kel })}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Lihat ${count} paket Kel. ${kel}`}
+                    style={({ pressed }) => [pressed && { opacity: 0.86 }]}
+                  >
+                    <Card style={styles.kelCard}>
+                      <View style={styles.kelLeft}>
+                        <IconSquare
+                          icon="location-city"
+                          bg={idx === 0 ? COLORS.warningSoft : COLORS.primaryTint}
+                          color={idx === 0 ? COLORS.onWarningSoft : COLORS.primary}
+                          size={42}
+                        />
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.kelName} numberOfLines={1}>
+                            Kel. {kel}
+                          </Text>
+                          <Text style={styles.kelSub}>Ketuk untuk daftar paket & QR</Text>
+                        </View>
                       </View>
-                    </View>
-                    <Badge label={`${count} paket`} tone="primary" />
-                  </Card>
+                      <View style={styles.kelRight}>
+                        <Badge label={`${count} paket`} tone="primary" />
+                        <MaterialIcons name="chevron-right" size={20} color={COLORS.textMuted} />
+                      </View>
+                    </Card>
+                  </Pressable>
                 ))}
               </View>
             )}
@@ -1431,11 +1472,18 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     padding: SPACING.md,
     borderRadius: RADIUS.lg,
+    gap: SPACING.sm,
   },
   kelLeft: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: SPACING.md,
+  },
+  kelRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
   },
   kelName: {
     fontSize: 15,

@@ -18,6 +18,7 @@ import { RescheduleScreen } from "./src/screens/RescheduleScreen";
 import { HistoryScreen } from "./src/screens/HistoryScreen";
 import { AddressScreen } from "./src/screens/AddressScreen";
 import { NavigationScreen } from "./src/screens/NavigationScreen";
+import { WarehousePackagesScreen } from "./src/screens/WarehousePackagesScreen";
 import { COLORS, RADIUS } from "./src/theme";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -93,6 +94,11 @@ function RootNavigator() {
           name="Address"
           component={AddressScreen}
           options={{ title: "Data Alamat Pengantaran" }}
+        />
+        <Stack.Screen
+          name="WarehousePackages"
+          component={WarehousePackagesScreen}
+          options={({ route }) => ({ title: `Kel. ${route.params.kelurahan}` })}
         />
       </Stack.Navigator>
     </NavigationContainer>

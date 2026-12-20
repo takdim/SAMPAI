@@ -7,7 +7,7 @@ import { isDelayed, stageAgeMs } from "@/lib/domain/rules";
 import { formatAngka, formatDateKey, formatDurasi, formatWita, witaDateKey } from "@/lib/domain/format";
 import { navigationUrl } from "@/lib/domain/location";
 import { ROLE_LABEL } from "@/lib/domain/status";
-import { KELURAHAN } from "@/lib/seed/kelurahan";
+import { useKelurahanOptions } from "@/lib/use-kelurahan";
 import type { AppUser, Package, RecipientLocation } from "@/lib/domain/types";
 import { Badge, DelayBadge, PackageCode, PriorityBadge } from "@/components/ui/Badge";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
@@ -215,23 +215,43 @@ function ArrowRightIcon() {
 
 /* ---------- Petugas Gudang ---------- */
 function GudangHome({ user }: { user: AppUser }) {
-  const { snapshot, now } = useAppData();
+  const { snapshot, now, mode } = useAppData();
+  const { kelurahanList } = useKelurahanOptions(mode);
   const today = witaDateKey(now);
   const rows = useMemo(() => {
-    return KELURAHAN.map((k) => {
-      const list = snapshot.packages.filter((p) => p.kelurahan === k.name);
-      return {
-        kel: k,
-        waiting: list.filter((p) => p.status === "TERVALIDASI").length,
-        outToday: snapshot.logs.filter(
-          (l) =>
-            l.status_after === "KELUAR_GUDANG" &&
-            witaDateKey(l.timestamp) === today &&
-            list.some((p) => p.id === l.package_id),
-        ).length,
-      };
-    }).sort((a, b) => b.waiting - a.waiting);
-  }, [snapshot, today]);
+    const names = new Map<string, { id: string; name: string }>();
+    for (const k of kelurahanList) {
+      const key = k.name.trim().toLowerCase();
+      if (key && !names.has(key)) names.set(key, { id: k.id, name: k.name });
+    }
+    for (const p of snapshot.packages) {
+      const key = p.kelurahan.trim().toLowerCase();
+      if (key && !names.has(key)) {
+        names.set(key, {
+          id: key.replace(/[^a-z0-9]+/g, "-"),
+          name: p.kelurahan,
+        });
+      }
+    }
+    return Array.from(names.values())
+      .map((k) => {
+        const list = snapshot.packages.filter(
+          (p) => p.kelurahan.trim().toLowerCase() === k.name.trim().toLowerCase(),
+        );
+        const ids = new Set(list.map((p) => p.id));
+        return {
+          kel: k,
+          waiting: list.filter((p) => p.status === "TERVALIDASI").length,
+          outToday: snapshot.logs.filter(
+            (l) =>
+              l.status_after === "KELUAR_GUDANG" &&
+              witaDateKey(l.timestamp) === today &&
+              ids.has(l.package_id),
+          ).length,
+        };
+      })
+      .sort((a, b) => b.waiting - a.waiting || a.kel.name.localeCompare(b.kel.name, "id"));
+  }, [kelurahanList, snapshot, today]);
 
   const totalWaiting = rows.reduce((s, r) => s + r.waiting, 0);
   const totalOut = rows.reduce((s, r) => s + r.outToday, 0);
