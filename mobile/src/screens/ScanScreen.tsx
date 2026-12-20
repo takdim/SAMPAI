@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
+  KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
   Text,
@@ -38,6 +39,7 @@ export function ScanScreen() {
   const { user, pkgById, handover } = useApp();
   const loc = useLiveLocation(isFocused);
   const [permission, requestPermission] = useCameraPermissions();
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const [torch, setTorch] = useState(false);
   const [manualInput, setManualInput] = useState("");
@@ -85,11 +87,14 @@ export function ScanScreen() {
   };
 
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 12) + FLOATING_BAR_CLEARANCE }}
-      keyboardShouldPersistTaps="handled"
-    >
+    <KeyboardAvoidingView style={styles.screen} behavior="padding">
+      <ScrollView
+        ref={scrollRef}
+        style={styles.screen}
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 12) + FLOATING_BAR_CLEARANCE }}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+      >
       <HeroBackdrop topInset={insets.top} bottomPadding={58}>
         <View style={styles.heroRow}>
           <View style={{ flex: 1 }}>
@@ -261,6 +266,9 @@ export function ScanScreen() {
               autoCorrect={false}
               style={styles.manualInput}
               returnKeyType="search"
+              onFocus={() => {
+                setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 140);
+              }}
               onSubmitEditing={() => onSelectCode(manualInput)}
             />
             <PrimaryButton
@@ -273,7 +281,8 @@ export function ScanScreen() {
           </View>
         </Card>
       </View>
-    </ScrollView>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 

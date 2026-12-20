@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from "react";
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -149,13 +151,18 @@ export function WarehousePackagesScreen() {
   };
 
   return (
-    <View style={styles.screen}>
+    <KeyboardAvoidingView
+      style={styles.screen}
+      behavior="padding"
+      keyboardVerticalOffset={Platform.OS === "ios" ? 88 : 0}
+    >
       <ScrollView
         contentContainerStyle={[
           styles.content,
           { paddingBottom: Math.max(insets.bottom, 16) + 24 },
         ]}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         refreshControl={
           <RefreshControl
             refreshing={syncing}
@@ -390,7 +397,7 @@ export function WarehousePackagesScreen() {
           ) : null}
         </View>
       </Modal>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

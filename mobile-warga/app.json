@@ -21,7 +21,8 @@
       },
       "permissions": [
         "CAMERA"
-      ]
+      ],
+      "softwareKeyboardLayoutMode": "resize"
     },
     "plugins": [
       [

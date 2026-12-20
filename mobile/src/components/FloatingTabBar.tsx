@@ -1,5 +1,5 @@
-import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { Keyboard, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -18,8 +18,22 @@ export const FLOATING_BAR_CLEARANCE = 96;
 export function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { queue } = useApp();
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
   const currentRouteName = state.routes[state.index]?.name;
   const isScanActive = currentRouteName === "Scan";
+
+  useEffect(() => {
+    const showEvt = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvt = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const s1 = Keyboard.addListener(showEvt, () => setKeyboardVisible(true));
+    const s2 = Keyboard.addListener(hideEvt, () => setKeyboardVisible(false));
+    return () => {
+      s1.remove();
+      s2.remove();
+    };
+  }, []);
+
+  if (keyboardVisible) return null;
 
   const navigateTo = (routeName: string) => {
     const target = state.routes.find((r) => r.name === routeName);

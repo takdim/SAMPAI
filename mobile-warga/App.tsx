@@ -1,8 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Keyboard,
+  KeyboardAvoidingView,
   Linking,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -96,7 +99,24 @@ function WargaApp() {
   const [tab, setTab] = useState<WargaTab>("STATUS");
   const [simpleMode, setSimpleMode] = useState(false);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
   const speechSeqRef = useRef(0);
+  const mainScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+
+  useEffect(() => {
+    const showEvt = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvt = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const s1 = Keyboard.addListener(showEvt, () => setKeyboardVisible(true));
+    const s2 = Keyboard.addListener(hideEvt, () => setKeyboardVisible(false));
+    return () => {
+      s1.remove();
+      s2.remove();
+    };
+  }, []);
+
+  const scrollBottomSoon = () => {
+    setTimeout(() => mainScrollRef.current?.scrollToEnd({ animated: true }), 160);
+  };
 
   const fs = (base: number, bump = 4) => (simpleMode ? base + bump : base);
 
@@ -423,11 +443,13 @@ function WargaApp() {
   };
 
   return (
-    <View style={styles.screen}>
+    <KeyboardAvoidingView style={styles.screen} behavior="padding">
       <ScrollView
+        ref={mainScrollRef}
         style={styles.screen}
-        contentContainerStyle={{ paddingBottom: 24 }}
+        contentContainerStyle={{ paddingBottom: keyboardVisible ? 36 : 24 }}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
       >
         <View style={[styles.hero, { paddingTop: insets.top + 16 }]}>
           <View style={styles.heroRow}>
@@ -829,6 +851,7 @@ function WargaApp() {
                     placeholder="Tulis pertanyaan atau kode paket"
                     placeholderTextColor={COLORS.textMuted}
                     style={[styles.input, { flex: 1 }]}
+                    onFocus={scrollBottomSoon}
                     onSubmitEditing={() => void sendChat(chatInput)}
                     returnKeyType="send"
                     accessibilityLabel="Tulis pertanyaan untuk asisten SAMPAI"
@@ -963,6 +986,7 @@ function WargaApp() {
                     placeholderTextColor={COLORS.textMuted}
                     multiline
                     maxLength={600}
+                    onFocus={scrollBottomSoon}
                     style={[styles.input, { minHeight: 88, textAlignVertical: "top", paddingTop: 12 }]}
                     accessibilityLabel="Uraian kendala sanggah"
                   />
@@ -1014,7 +1038,8 @@ function WargaApp() {
         </View>
       </ScrollView>
 
-      {/* Navbar bawah (sama seperti versi website) */}
+      {/* Navbar bawah (disembunyikan sementara saat keyboard aktif agar input tidak tertutup) */}
+      {!keyboardVisible ? (
       <View
         accessibilityRole="tablist"
         style={[
@@ -1054,6 +1079,7 @@ function WargaApp() {
           );
         })}
       </View>
+      ) : null}
 
       <Modal visible={kelModalOpen} transparent animationType="fade" onRequestClose={() => setKelModalOpen(false)}>
         <Pressable
@@ -1156,7 +1182,7 @@ function WargaApp() {
           </View>
         </View>
       </Modal>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

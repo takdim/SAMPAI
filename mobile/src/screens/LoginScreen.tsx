@@ -75,11 +75,12 @@ export function LoginScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.screen}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior="padding"
     >
       <ScrollView
-        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 20) + 20 }}
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 20) + 28 }}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
       >
         <HeroBackdrop topInset={insets.top} bottomPadding={68}>
           <View style={styles.heroBadgeRow}>
